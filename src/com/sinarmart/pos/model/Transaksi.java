@@ -57,7 +57,7 @@ public class Transaksi {
             throw new IllegalStateException("Transaksi yang sudah lunas tidak boleh diubah");
         }
         if (barang == null) {
-            throw new IllegalArgumentException("Barang tidak boleh null");
+            throw new IllegalArgumentException("Barang tidak boleh kosong");
         }
         if (jumlah <= 0) {
             throw new IllegalArgumentException("Jumlah harus lebih dari 0");
@@ -134,7 +134,7 @@ public class Transaksi {
             throw new IllegalStateException("Keranjang masih kosong");
         }
         if (pembayaran == null) {
-            throw new IllegalArgumentException("Pembayaran tidak boleh null");
+            throw new IllegalArgumentException("Pembayaran tidak boleh kosong");
         }
 
         hitungTotal();

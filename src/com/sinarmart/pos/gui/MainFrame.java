@@ -150,7 +150,7 @@ public class MainFrame extends JFrame {
                 kasirPanel.setShiftAktif(null);
                 perbaruiHeaderShift();
                 JOptionPane.showMessageDialog(this, 
-                    "Shift kasir telah ditutup.",
+                    "Shift kasir telah ditutup",
                     "Shift Ditutup", JOptionPane.INFORMATION_MESSAGE);
             }
         }

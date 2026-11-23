@@ -93,7 +93,7 @@ public class IndikatorKoneksiBar extends JPanel {
             int terkirim = syncService.sinkronisasiSekarang();
             perbaruiTampilan();
             JOptionPane.showMessageDialog(this, 
-                "Koneksi tersambung. " + terkirim + " transaksi berhasil dikirim ke server.",
+                "Koneksi tersambung, " + terkirim + " transaksi berhasil dikirim ke server",
                 "Sinkronisasi", JOptionPane.INFORMATION_MESSAGE);
         }
     }
@@ -102,7 +102,7 @@ public class IndikatorKoneksiBar extends JPanel {
         int terkirim = syncService.sinkronisasiSekarang();
         perbaruiTampilan();
         JOptionPane.showMessageDialog(this, 
-            terkirim + " transaksi berhasil dikirim ke server.",
+            terkirim + " transaksi berhasil dikirim ke server",
             "Sinkronisasi", JOptionPane.INFORMATION_MESSAGE);
     }
 }

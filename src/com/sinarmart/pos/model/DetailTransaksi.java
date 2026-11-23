@@ -7,7 +7,7 @@ public class DetailTransaksi {
 
     public DetailTransaksi(Barang barang, int jumlah) {
         if (barang == null) {
-            throw new IllegalArgumentException("Barang tidak boleh null");
+            throw new IllegalArgumentException("Barang tidak boleh kosong");
         }
         if (jumlah <= 0) {
             throw new IllegalArgumentException("Jumlah minimal 1");
@@ -19,7 +19,7 @@ public class DetailTransaksi {
 
     public DetailTransaksi(Barang barang, int jumlah, double hargaSatuan) {
         if (barang == null) {
-            throw new IllegalArgumentException("Barang tidak boleh null");
+            throw new IllegalArgumentException("Barang tidak boleh kosong");
         }
         if (jumlah <= 0) {
             throw new IllegalArgumentException("Jumlah minimal 1");

@@ -421,7 +421,7 @@ public class KasirPanel extends JPanel {
                 if (!pembayaran.validasi()) {
                     JOptionPane.showMessageDialog(this, 
                         "Uang tunai (Rp " + Struk.formatRupiah(nominal) + 
-                        ") kurang dari total (Rp " + Struk.formatRupiah(transaksiAktif.getTotalAkhir()) + ").", 
+                        ") kurang dari total (Rp " + Struk.formatRupiah(transaksiAktif.getTotalAkhir()) + ")", 
                         "Pembayaran Kurang", JOptionPane.ERROR_MESSAGE);
                     return;
                 }

@@ -24,7 +24,7 @@ public class LayananServer {
             return false;
         }
         if (transaksi == null) {
-            throw new IllegalArgumentException("Transaksi tidak boleh null");
+            throw new IllegalArgumentException("Transaksi tidak boleh kosong");
         }
 
         String key = transaksi.getIdempotencyKey();

@@ -41,7 +41,7 @@ public class RiwayatPanel extends JPanel {
             int terkirim = syncService.sinkronisasiSekarang();
             perbaruiTabel();
             JOptionPane.showMessageDialog(this, 
-                terkirim + " transaksi berhasil dikirim ke server.",
+                terkirim + " transaksi berhasil dikirim ke server",
                 "Sinkronisasi", JOptionPane.INFORMATION_MESSAGE);
         });
 
