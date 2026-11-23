@@ -1,0 +1,7 @@
+bin/
+*.class
+*.jar
+.DS_Store
+*.log
+data/transaksi_lokal.json
+data/shift.json
