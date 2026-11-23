@@ -12,10 +12,6 @@ import java.text.DecimalFormatSymbols;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-/**
- * Service untuk memformat struk belanja dan mencetaknya ke berkas .txt
- * sesuai spesifikasi visual Toko Sinar Mart.
- */
 public class Struk {
     private static final String NAMA_TOKO = "        TOKO SINAR MART\n   Jl. Mawar No. 12, Kota Contoh\n";
     private static final String GARIS = "----------------------------------\n";
@@ -23,7 +19,7 @@ public class Struk {
 
     private static final DecimalFormat RUPIAH_FORMAT;
     static {
-        DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.GERMANY); // Pemisah ribuan titik
+        DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.GERMANY);
         RUPIAH_FORMAT = new DecimalFormat("#,##0", symbols);
     }
 
@@ -47,8 +43,6 @@ public class Struk {
             }
             String detailQty = String.format("%d x %s", d.getJumlah(), formatRupiah(d.getHargaSatuan()));
             String subtotalStr = formatRupiah(d.getSubtotal());
-
-            // Format baris item lebar 34 karakter
             sb.append(String.format("%-14s %-10s %8s\n", nama, detailQty, subtotalStr));
         }
 

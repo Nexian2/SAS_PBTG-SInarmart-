@@ -1,12 +1,5 @@
 package com.sinarmart.pos.model;
 
-/**
- * Entitas Barang merepresentasikan produk yang dijual di Toko Sinar Mart.
- * Sesuai aturan bisnis:
- * 1. Setiap barang memiliki kode unik; harga jual >= harga beli.
- * 2. Transaksi tidak dapat disimpan jika stok barang tidak mencukupi.
- * 8. Stok minimum ditentukan; jika stok di bawah batas minimum menjadi peringatan.
- */
 public class Barang {
     private String kodeBarang;
     private String namaBarang;
@@ -21,7 +14,7 @@ public class Barang {
     public Barang(String kodeBarang, String namaBarang, String kategori, String satuan, 
                   double hargaBeli, double hargaJual, int stok, int stokMinimum) {
         if (hargaJual < hargaBeli) {
-            throw new IllegalArgumentException("Harga jual tidak boleh lebih rendah dari harga beli!");
+            throw new IllegalArgumentException("Harga jual tidak boleh lebih rendah dari harga beli");
         }
         this.kodeBarang = kodeBarang;
         this.namaBarang = namaBarang;
@@ -36,7 +29,7 @@ public class Barang {
 
     public synchronized boolean kurangiStok(int qty) {
         if (qty <= 0) {
-            throw new IllegalArgumentException("Jumlah pengurangan stok harus lebih dari 0!");
+            throw new IllegalArgumentException("Jumlah harus lebih dari 0");
         }
         if (this.stok < qty) {
             return false;
@@ -47,7 +40,7 @@ public class Barang {
 
     public synchronized void tambahStok(int qty) {
         if (qty <= 0) {
-            throw new IllegalArgumentException("Jumlah penambahan stok harus lebih dari 0!");
+            throw new IllegalArgumentException("Jumlah harus lebih dari 0");
         }
         this.stok += qty;
     }
@@ -56,7 +49,6 @@ public class Barang {
         return this.stok <= this.stokMinimum;
     }
 
-    // Getters and Setters
     public String getKodeBarang() { return kodeBarang; }
     public String getNamaBarang() { return namaBarang; }
     public void setNamaBarang(String namaBarang) { this.namaBarang = namaBarang; }
@@ -68,7 +60,7 @@ public class Barang {
     public double getHargaJual() { return hargaJual; }
     public void setHargaJual(double hargaJual) {
         if (hargaJual < this.hargaBeli) {
-            throw new IllegalArgumentException("Harga jual tidak boleh lebih rendah dari harga beli!");
+            throw new IllegalArgumentException("Harga jual tidak boleh lebih rendah dari harga beli");
         }
         this.hargaJual = hargaJual;
     }
@@ -80,6 +72,6 @@ public class Barang {
 
     @Override
     public String toString() {
-        return namaBarang + " (" + kodeBarang + ") - Rp" + String.format("%,.0f", hargaJual) + " [Stok: " + stok + "]";
+        return namaBarang + " (" + kodeBarang + ")";
     }
 }

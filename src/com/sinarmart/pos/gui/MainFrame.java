@@ -9,10 +9,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Jendela Utama Aplikasi Kasir Toko Sinar Mart.
- * Mengintegrasikan Header Shift, Indikator Jaringan, Kasir POS, dan Riwayat Transaksi.
- */
 public class MainFrame extends JFrame {
     private final File fileBarang;
     private final File fileTransaksi;
@@ -36,32 +32,27 @@ public class MainFrame extends JFrame {
     private final JTabbedPane tabbedPane;
 
     public MainFrame(String baseDir) {
-        super("Toko Sinar Mart - Aplikasi Kasir Desktop POS (XI RPL)");
+        super("Toko Sinar Mart - Kasir POS");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1100, 720);
-        setMinimumSize(new Dimension(950, 600));
+        setSize(1050, 700);
+        setMinimumSize(new Dimension(900, 580));
         setLocationRelativeTo(null);
 
-        // Path berkas
         this.fileBarang = new File(baseDir, "data/barang.json");
         this.fileTransaksi = new File(baseDir, "data/transaksi_lokal.json");
         this.fileShift = new File(baseDir, "data/shift.json");
         this.folderStruk = baseDir + "/data/struk";
 
-        // Inisialisasi data
         this.daftarBarang = PenyimpananLokal.muatBarang(fileBarang);
         this.daftarTransaksiLokal = new ArrayList<>();
         this.daftarShift = new ArrayList<>();
 
-        // Inisialisasi Service
         this.server = new LayananServer();
         this.antrean = new AntreanKirim();
         this.syncService = new SinkronisasiService(antrean, server, daftarTransaksiLokal, fileTransaksi);
 
-        // Susun Layout Utama
         JPanel rootPanel = new JPanel(new BorderLayout());
 
-        // 1. Header Atas
         JPanel pnlHeader = new JPanel(new BorderLayout());
         pnlHeader.setBackground(new Color(24, 43, 73));
         pnlHeader.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
@@ -70,7 +61,7 @@ public class MainFrame extends JFrame {
         lblLogo.setFont(new Font("SansSerif", Font.BOLD, 18));
         lblLogo.setForeground(Color.WHITE);
 
-        JLabel lblSub = new JLabel("Jl. Mawar No. 12, Kota Contoh | Sistem Kasir POS & Sinkronisasi Jaringan");
+        JLabel lblSub = new JLabel("Jl. Mawar No. 12, Kota Contoh | Sistem Kasir POS");
         lblSub.setFont(new Font("SansSerif", Font.PLAIN, 11));
         lblSub.setForeground(new Color(180, 200, 225));
 
@@ -98,7 +89,6 @@ public class MainFrame extends JFrame {
         pnlHeader.add(pnlTitle, BorderLayout.WEST);
         pnlHeader.add(pnlShiftStatus, BorderLayout.EAST);
 
-        // Inisialisasi Panel Bawah & Tengah terlebih dahulu
         riwayatPanel = new RiwayatPanel(daftarTransaksiLokal, syncService, folderStruk);
 
         kasirPanel = new KasirPanel(daftarBarang, daftarTransaksiLokal, antrean, syncService,
@@ -107,7 +97,6 @@ public class MainFrame extends JFrame {
             if (riwayatPanel != null) riwayatPanel.perbaruiTabel();
         });
 
-        // 2. Bar Indikator Jaringan & Simulasi
         koneksiBar = new IndikatorKoneksiBar(server, antrean, syncService);
         syncService.addListener((terkirim, sisa) -> {
             if (koneksiBar != null) koneksiBar.perbaruiTampilan();
@@ -119,17 +108,14 @@ public class MainFrame extends JFrame {
         pnlTop.add(koneksiBar, BorderLayout.SOUTH);
         rootPanel.add(pnlTop, BorderLayout.NORTH);
 
-        // 3. Tabbed Pane Tengah
         tabbedPane = new JTabbedPane();
         tabbedPane.setFont(new Font("SansSerif", Font.BOLD, 12));
 
-        tabbedPane.addTab("Kasir Penjualan (POS)", kasirPanel);
-        tabbedPane.addTab("Riwayat Transaksi Lokal", riwayatPanel);
+        tabbedPane.addTab("Kasir Penjualan", kasirPanel);
+        tabbedPane.addTab("Riwayat Transaksi", riwayatPanel);
         rootPanel.add(tabbedPane, BorderLayout.CENTER);
 
         setContentPane(rootPanel);
-
-        // Jalankan Buka Shift otomatis saat aplikasi pertama kali tampil
         SwingUtilities.invokeLater(this::bukaShiftPertama);
     }
 
@@ -141,7 +127,6 @@ public class MainFrame extends JFrame {
 
     private void kelolaShift() {
         if (shiftAktif == null || !shiftAktif.isAktif()) {
-            // Aturan 9: Buka shift baru
             BukaShiftDialog dialog = new BukaShiftDialog(this, daftarShift.size() + 1);
             dialog.setVisible(true);
             Shift baru = dialog.getShiftDibuat();
@@ -155,7 +140,6 @@ public class MainFrame extends JFrame {
                 } catch (Exception ignored) {}
             }
         } else {
-            // Tutup shift aktif
             TutupShiftDialog dialog = new TutupShiftDialog(this, shiftAktif);
             dialog.setVisible(true);
             if (dialog.isShiftDitutup()) {
@@ -166,7 +150,7 @@ public class MainFrame extends JFrame {
                 kasirPanel.setShiftAktif(null);
                 perbaruiHeaderShift();
                 JOptionPane.showMessageDialog(this, 
-                    "Shift kasir telah berhasil ditutup dan dikunci.\nSilakan buka shift baru untuk transaksi berikutnya.",
+                    "Shift kasir telah ditutup.",
                     "Shift Ditutup", JOptionPane.INFORMATION_MESSAGE);
             }
         }
@@ -179,8 +163,8 @@ public class MainFrame extends JFrame {
             btnAksiShift.setText("Tutup Shift");
             btnAksiShift.setBackground(new Color(205, 38, 38));
         } else {
-            lblShiftInfo.setText("Shift: Belum Ada Shift Terbuka");
-            btnAksiShift.setText("Buka Shift Baru");
+            lblShiftInfo.setText("Shift: Belum Ada Shift");
+            btnAksiShift.setText("Buka Shift");
             btnAksiShift.setBackground(new Color(46, 139, 87));
         }
     }

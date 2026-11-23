@@ -7,15 +7,12 @@ import javax.swing.*;
 import java.awt.*;
 import java.io.File;
 
-/**
- * Dialog pratinjau bukti struk transaksi fisik dan opsi simpan berkas .txt
- */
 public class StrukDialog extends JDialog {
 
     public StrukDialog(Frame parent, Transaksi transaksi, String folderStruk) {
-        super(parent, "Bukti Struk Transaksi - " + transaksi.getIdTransaksi(), true);
+        super(parent, "Struk Transaksi - " + transaksi.getIdTransaksi(), true);
         setLayout(new BorderLayout(10, 10));
-        setSize(400, 520);
+        setSize(380, 500);
         setLocationRelativeTo(parent);
 
         String teksStruk = Struk.generateTeksStruk(transaksi);
@@ -30,21 +27,21 @@ public class StrukDialog extends JDialog {
         scroll.setBorder(BorderFactory.createEmptyBorder());
         add(scroll, BorderLayout.CENTER);
 
-        JPanel pnlAksi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 10));
+        JPanel pnlAksi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
 
-        JButton btnSimpanTxt = new JButton("Simpan Berkas .txt");
+        JButton btnSimpanTxt = new JButton("Simpan ke .txt");
         btnSimpanTxt.setBackground(new Color(70, 130, 180));
         btnSimpanTxt.setForeground(Color.WHITE);
         btnSimpanTxt.addActionListener(e -> {
             try {
                 File f = Struk.cetakKeFile(transaksi, folderStruk);
                 JOptionPane.showMessageDialog(this, 
-                    "Berkas struk berhasil disimpan ke:\n" + f.getAbsolutePath(), 
-                    "Cetak Struk Berhasil", JOptionPane.INFORMATION_MESSAGE);
+                    "Struk disimpan: " + f.getName(), 
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, 
-                    "Gagal menyimpan struk: " + ex.getMessage(), 
-                    "Kesalahan", JOptionPane.ERROR_MESSAGE);
+                    "Gagal menyimpan: " + ex.getMessage(), 
+                    "Error", JOptionPane.ERROR_MESSAGE);
             }
         });
 

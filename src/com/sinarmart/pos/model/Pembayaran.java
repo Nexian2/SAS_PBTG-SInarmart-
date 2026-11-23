@@ -1,9 +1,5 @@
 package com.sinarmart.pos.model;
 
-/**
- * Kelas abstrak dasar untuk mekanisme pembayaran.
- * Mengimplementasikan konsep pewarisan (Inheritance) dan polimorfisme (Polymorphism).
- */
 public abstract class Pembayaran {
     protected double totalHarusDibayar;
     protected double jumlahBayar;

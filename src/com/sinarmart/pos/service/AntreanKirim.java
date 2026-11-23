@@ -8,10 +8,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
 
-/**
- * Pengelola antrean transaksi offline yang menunggu pengiriman ke server.
- * Saat koneksi pulih, antrean dikirim secara berurutan (FIFO).
- */
 public class AntreanKirim {
     private final Queue<Transaksi> antrean;
 
@@ -34,13 +30,9 @@ public class AntreanKirim {
         return Collections.unmodifiableList(new ArrayList<>(antrean));
     }
 
-    /**
-     * Mengirim seluruh transaksi dalam antrean ke LayananServer.
-     * @return jumlah transaksi yang sukses terkirim.
-     */
     public synchronized int prosesKirim(LayananServer server) {
         if (server == null || !server.isOnline()) {
-            return 0; // Jaringan offline, pengiriman ditunda
+            return 0;
         }
 
         int terkirim = 0;
@@ -54,11 +46,10 @@ public class AntreanKirim {
                 terkirim++;
             } else {
                 gagal.add(t);
-                break; // Hentikan jika terjadi kegagalan jaringan di tengah jalan
+                break;
             }
         }
 
-        // Kembalikan transaksi yang gagal ke antrean
         for (Transaksi t : gagal) {
             antrean.offer(t);
         }

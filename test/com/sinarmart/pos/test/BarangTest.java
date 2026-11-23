@@ -11,7 +11,7 @@ public class BarangTest {
             } catch (IllegalArgumentException e) {
                 thrown = true;
             }
-            TestRunner.assertTrue(thrown, "Harus melempar exception jika harga jual < harga beli");
+            TestRunner.assertTrue(thrown, "Exception harus muncul jika harga jual < beli");
         });
 
         TestRunner.test("Pengurangan stok berhasil jika stok cukup", () -> {
@@ -24,15 +24,15 @@ public class BarangTest {
         TestRunner.test("Pengurangan stok gagal jika stok tidak cukup", () -> {
             Barang b = new Barang("B-02", "Minyak", "Sembako", "L", 15000, 18000, 3, 1);
             boolean ok = b.kurangiStok(5);
-            TestRunner.assertTrue(!ok, "Pengurangan stok harus ditolak jika stok < permintaan");
+            TestRunner.assertTrue(!ok, "Pengurangan stok harus gagal");
             TestRunner.assertEquals(3, b.getStok(), 0, "Stok tidak boleh berkurang");
         });
 
-        TestRunner.test("Peringatan stok minimum berfungsi", () -> {
+        TestRunner.test("Peringatan stok minimum", () -> {
             Barang b = new Barang("B-03", "Sabun", "Toiletries", "Pcs", 3000, 4500, 3, 3);
-            TestRunner.assertTrue(b.isStokMenipis(), "Harus bernilai true jika stok <= stok minimum");
+            TestRunner.assertTrue(b.isStokMenipis(), "isStokMenipis harus true");
             b.tambahStok(2);
-            TestRunner.assertTrue(!b.isStokMenipis(), "Harus bernilai false jika stok > stok minimum");
+            TestRunner.assertTrue(!b.isStokMenipis(), "isStokMenipis harus false");
         });
     }
 }

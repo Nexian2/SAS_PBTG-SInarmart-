@@ -2,11 +2,6 @@ package com.sinarmart.pos.model;
 
 import java.time.LocalDateTime;
 
-/**
- * Entitas Shift Kasir Toko Sinar Mart.
- * Sesuai aturan 9: Satu kasir hanya boleh memiliki satu shift terbuka pada satu waktu.
- * Menghitung selisih uang fisik laci kasir terhadap (modal awal + penjualan tunai).
- */
 public class Shift {
     private final String idShift;
     private final String namaKasir;
@@ -22,7 +17,7 @@ public class Shift {
 
     public Shift(String idShift, String namaKasir, double modalAwal) {
         if (modalAwal < 0) {
-            throw new IllegalArgumentException("Modal awal tidak boleh negatif!");
+            throw new IllegalArgumentException("Modal awal tidak boleh negatif");
         }
         this.idShift = idShift;
         this.namaKasir = namaKasir != null ? namaKasir : "Kasir";
@@ -38,15 +33,14 @@ public class Shift {
 
     public synchronized void catatTransaksi(Transaksi transaksi) {
         if (!aktif) {
-            throw new IllegalStateException("Shift sudah ditutup! Transaksi tidak dapat dicatat ke shift ini.");
+            throw new IllegalStateException("Shift sudah ditutup");
         }
         if (transaksi == null || !transaksi.isLunas()) {
-            throw new IllegalArgumentException("Hanya transaksi lunas yang dapat dicatat ke rekap shift!");
+            throw new IllegalArgumentException("Transaksi belum lunas");
         }
 
         jumlahTransaksi++;
         if (transaksi.getPembayaran() instanceof PembayaranTunai) {
-            // Yang masuk kas kasir secara fisik adalah total belanja yang harus dibayar
             totalPenjualanTunai += transaksi.getTotalAkhir();
         } else {
             totalPenjualanNonTunai += transaksi.getTotalAkhir();
@@ -57,13 +51,9 @@ public class Shift {
         return modalAwal + totalPenjualanTunai;
     }
 
-    /**
-     * Menutup shift dan mengunci statusnya.
-     * Menghitung selisih = Uang Fisik - (Modal Awal + Penjualan Tunai)
-     */
     public synchronized void tutupShift(double uangFisikLaci) {
         if (!aktif) {
-            throw new IllegalStateException("Shift ini sudah dalam keadaan ditutup!");
+            throw new IllegalStateException("Shift sudah ditutup");
         }
         this.uangFisikLaci = uangFisikLaci;
         this.selisih = uangFisikLaci - getUangSeharusnyaDiLaci();
@@ -71,7 +61,6 @@ public class Shift {
         this.aktif = false;
     }
 
-    // Getters
     public String getIdShift() { return idShift; }
     public String getNamaKasir() { return namaKasir; }
     public LocalDateTime getWaktuBuka() { return waktuBuka; }

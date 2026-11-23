@@ -9,9 +9,9 @@ import com.sinarmart.pos.service.SinkronisasiService;
 
 public class SinkronisasiIdempotentTest {
     public void runAll() {
-        TestRunner.test("Simulasi Offline: Transaksi lunas masuk ke AntreanKirim", () -> {
+        TestRunner.test("Simulasi Offline: Transaksi lunas masuk AntreanKirim", () -> {
             LayananServer server = new LayananServer();
-            server.setOnline(false); // Simulasi koneksi terputus
+            server.setOnline(false);
 
             AntreanKirim antrean = new AntreanKirim();
             SinkronisasiService sync = new SinkronisasiService(antrean, server, null, null);
@@ -21,21 +21,19 @@ public class SinkronisasiIdempotentTest {
             t.tambahBarang(b, 1);
             t.selesaikanTransaksi(new PembayaranTunai(t.getTotalAkhir(), 70000));
 
-            // Transaksi masuk antrean lokal
             antrean.enqueue(t);
-            TestRunner.assertEquals(1, antrean.getUkuranAntrean(), 0, "Antrean lokal harus berisi 1 transaksi");
-            TestRunner.assertEquals(Transaksi.StatusKirim.MENUNGGU_KIRIM, t.getStatusKirim(), "Status harus MENUNGGU_KIRIM");
+            TestRunner.assertEquals(1, antrean.getUkuranAntrean(), 0, "Ukuran antrean harus 1");
+            TestRunner.assertEquals(Transaksi.StatusKirim.MENUNGGU_KIRIM, t.getStatusKirim(), "Status MENUNGGU_KIRIM");
 
-            // Coba sinkronisasi saat offline
             int terkirim = sync.sinkronisasiSekarang();
-            TestRunner.assertEquals(0, terkirim, 0, "Pengiriman saat offline harus gagal (0 terkirim)");
-            TestRunner.assertEquals(1, antrean.getUkuranAntrean(), 0, "Transaksi tetap aman di dalam antrean");
-            TestRunner.assertEquals(0, server.getJumlahTransaksiDiterima(), 0, "Server belum menerima data");
+            TestRunner.assertEquals(0, terkirim, 0, "Terkirim harus 0 saat offline");
+            TestRunner.assertEquals(1, antrean.getUkuranAntrean(), 0, "Antrean tidak boleh hilang");
+            TestRunner.assertEquals(0, server.getJumlahTransaksiDiterima(), 0, "Server 0 transaksi");
         });
 
-        TestRunner.test("Solusi Bukti 1-2: Pengiriman ulang saat jaringan pulih TIDAK menimbulkan transaksi ganda di server", () -> {
+        TestRunner.test("Kirim ulang tidak menduplikasi transaksi di server", () -> {
             LayananServer server = new LayananServer();
-            server.setOnline(false); // Putus koneksi
+            server.setOnline(false);
 
             AntreanKirim antrean = new AntreanKirim();
 
@@ -45,23 +43,16 @@ public class SinkronisasiIdempotentTest {
             t.selesaikanTransaksi(new PembayaranTunai(t.getTotalAkhir(), 100000));
             antrean.enqueue(t);
 
-            // Jaringan online kembali
             server.setOnline(true);
 
-            // Pengiriman pertama
             int kirim1 = antrean.prosesKirim(server);
-            TestRunner.assertEquals(1, kirim1, 0, "Kirim 1 harus berhasil mengirim 1 transaksi");
-            TestRunner.assertEquals(Transaksi.StatusKirim.TERKIRIM, t.getStatusKirim(), "Status berubah menjadi TERKIRIM");
-            TestRunner.assertEquals(1, server.getJumlahTransaksiDiterima(), 0, "Server memiliki tepat 1 transaksi");
+            TestRunner.assertEquals(1, kirim1, 0, "Kirim pertama berhasil");
+            TestRunner.assertEquals(Transaksi.StatusKirim.TERKIRIM, t.getStatusKirim(), "Status TERKIRIM");
+            TestRunner.assertEquals(1, server.getJumlahTransaksiDiterima(), 0, "Server punya 1 transaksi");
 
-            // Simulasi masalah Bukti 2: Jaringan mengulang pengiriman paket yang sama
-            // LayananServer menerima kembali transaksi t dengan IdempotencyKey yang sama
-            boolean hasilKirimUlang = server.terimaTransaksi(t);
-            TestRunner.assertTrue(hasilKirimUlang, "Server harus mengonfirmasi kiriman ulang");
-
-            // Verifikasi kunci solusi: server TIDAK menambah transaksi baru
-            TestRunner.assertEquals(1, server.getJumlahTransaksiDiterima(), 0, 
-                "JUMLAH TRANSAKSI DI SERVER HARUS TETAP 1 (Mencegah transaksi ganda Bukti 1-2)");
+            boolean kirimUlang = server.terimaTransaksi(t);
+            TestRunner.assertTrue(kirimUlang, "Server terima kirim ulang");
+            TestRunner.assertEquals(1, server.getJumlahTransaksiDiterima(), 0, "Server harus tetap punya tepat 1 transaksi");
         });
     }
 }

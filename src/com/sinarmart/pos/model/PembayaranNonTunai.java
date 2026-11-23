@@ -1,11 +1,7 @@
 package com.sinarmart.pos.model;
 
-/**
- * Pembayaran non-tunai (QRIS / Transfer Bank).
- * Pada non-tunai, nominal bayar harus pas (kembalian = 0), dan disertakan nomor referensi.
- */
 public class PembayaranNonTunai extends Pembayaran {
-    private String tipe; // "QRIS" atau "Transfer"
+    private String tipe;
     private String nomorReferensi;
 
     public PembayaranNonTunai(String tipe, double totalHarusDibayar, String nomorReferensi) {

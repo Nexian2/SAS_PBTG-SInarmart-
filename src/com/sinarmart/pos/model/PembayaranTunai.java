@@ -1,10 +1,5 @@
 package com.sinarmart.pos.model;
 
-/**
- * Pembayaran menggunakan uang fisik / tunai.
- * Sesuai aturan 4: Pembayaran tunai kurang dari total belanja ditolak;
- * kelebihan dikembalikan sebagai kembalian.
- */
 public class PembayaranTunai extends Pembayaran {
 
     public PembayaranTunai(double totalHarusDibayar, double jumlahBayar) {
@@ -19,7 +14,7 @@ public class PembayaranTunai extends Pembayaran {
     @Override
     public double hitungKembalian() {
         if (!validasi()) {
-            throw new IllegalStateException("Nominal uang tunai kurang dari total belanja!");
+            throw new IllegalStateException("Uang tunai kurang");
         }
         return jumlahBayar - totalHarusDibayar;
     }

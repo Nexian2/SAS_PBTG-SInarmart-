@@ -8,10 +8,6 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.*;
 
-/**
- * Dialog Rekap dan Tutup Shift Kasir.
- * Menghitung selisih uang fisik laci kasir terhadap uang yang seharusnya ada.
- */
 public class TutupShiftDialog extends JDialog {
     private final Shift shift;
     private final JTextField txtUangFisik;
@@ -19,12 +15,12 @@ public class TutupShiftDialog extends JDialog {
     private boolean shiftDitutup;
 
     public TutupShiftDialog(Frame parent, Shift shift) {
-        super(parent, "Tutup Shift & Rekap Kasir - Toko Sinar Mart", true);
+        super(parent, "Tutup Shift", true);
         this.shift = shift;
         this.shiftDitutup = false;
 
         setLayout(new BorderLayout(15, 15));
-        setSize(480, 420);
+        setSize(460, 400);
         setLocationRelativeTo(parent);
         setResizable(false);
 
@@ -41,7 +37,7 @@ public class TutupShiftDialog extends JDialog {
         JPanel pnlInfo = new JPanel(new GridLayout(4, 2, 8, 8));
         pnlInfo.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        pnlInfo.add(new JLabel("Modal Awal Laci:"));
+        pnlInfo.add(new JLabel("Modal Awal:"));
         pnlInfo.add(new JLabel("Rp " + Struk.formatRupiah(shift.getModalAwal())));
 
         pnlInfo.add(new JLabel("Total Penjualan Tunai:"));
@@ -64,21 +60,19 @@ public class TutupShiftDialog extends JDialog {
         JPanel pnlFisik = new JPanel(new GridLayout(2, 2, 8, 10));
         pnlFisik.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        pnlFisik.add(new JLabel("Uang Fisik Dihitung (Rp):"));
+        pnlFisik.add(new JLabel("Uang Fisik di Laci (Rp):"));
         txtUangFisik = new JTextField();
         txtUangFisik.setFont(new Font("SansSerif", Font.BOLD, 13));
         pnlFisik.add(txtUangFisik);
 
-        pnlFisik.add(new JLabel("Status / Selisih:"));
-        lblSelisih = new JLabel("Rp 0 (Sesuai)");
+        pnlFisik.add(new JLabel("Selisih:"));
+        lblSelisih = new JLabel("Rp 0");
         lblSelisih.setFont(new Font("SansSerif", Font.BOLD, 13));
         pnlFisik.add(lblSelisih);
 
         pnlContent.add(pnlFisik);
-
         add(pnlContent, BorderLayout.CENTER);
 
-        // Listener hitung selisih real-time
         txtUangFisik.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { hitung(); }
             @Override public void removeUpdate(DocumentEvent e) { hitung(); }
@@ -89,13 +83,13 @@ public class TutupShiftDialog extends JDialog {
                     double fisik = Double.parseDouble(txtUangFisik.getText().trim());
                     double selisih = fisik - shift.getUangSeharusnyaDiLaci();
                     if (selisih == 0) {
-                        lblSelisih.setText("Rp 0 (Sesuai/Balance)");
+                        lblSelisih.setText("Rp 0 (Pas)");
                         lblSelisih.setForeground(new Color(34, 139, 34));
                     } else if (selisih > 0) {
-                        lblSelisih.setText("+Rp " + Struk.formatRupiah(selisih) + " (Surplus/Lebih)");
+                        lblSelisih.setText("+Rp " + Struk.formatRupiah(selisih) + " (Lebih)");
                         lblSelisih.setForeground(new Color(0, 102, 204));
                     } else {
-                        lblSelisih.setText("-Rp " + Struk.formatRupiah(Math.abs(selisih)) + " (Defisit/Kurang)");
+                        lblSelisih.setText("-Rp " + Struk.formatRupiah(Math.abs(selisih)) + " (Kurang)");
                         lblSelisih.setForeground(new Color(205, 38, 38));
                     }
                 } catch (NumberFormatException ex) {
@@ -109,21 +103,20 @@ public class TutupShiftDialog extends JDialog {
         JButton btnBatal = new JButton("Batal");
         btnBatal.addActionListener(e -> dispose());
 
-        JButton btnTutup = new JButton("Tutup & Kunci Shift");
+        JButton btnTutup = new JButton("Tutup Shift");
         btnTutup.setBackground(new Color(205, 38, 38));
         btnTutup.setForeground(Color.WHITE);
-        btnTutup.setFont(new Font("SansSerif", Font.BOLD, 12));
         btnTutup.addActionListener(e -> {
             try {
                 double fisik = Double.parseDouble(txtUangFisik.getText().trim());
                 if (fisik < 0) {
-                    JOptionPane.showMessageDialog(this, "Nominal uang fisik tidak boleh negatif!", "Kesalahan", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, "Uang fisik tidak boleh negatif", "Error", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
 
                 int confirm = JOptionPane.showConfirmDialog(this, 
-                    "Apakah Anda yakin ingin menutup dan mengunci shift ini?\nSetelah ditutup, transaksi baru tidak dapat dicatat pada shift ini.",
-                    "Konfirmasi Tutup Shift", JOptionPane.YES_NO_OPTION);
+                    "Tutup shift ini sekarang?",
+                    "Konfirmasi", JOptionPane.YES_NO_OPTION);
 
                 if (confirm == JOptionPane.YES_OPTION) {
                     shift.tutupShift(fisik);
@@ -131,7 +124,7 @@ public class TutupShiftDialog extends JDialog {
                     dispose();
                 }
             } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this, "Masukkan angka nominal uang fisik yang valid!", "Kesalahan", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Format angka tidak valid", "Error", JOptionPane.ERROR_MESSAGE);
             }
         });
 

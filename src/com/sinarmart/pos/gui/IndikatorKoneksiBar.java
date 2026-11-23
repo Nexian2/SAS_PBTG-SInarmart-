@@ -7,10 +7,6 @@ import com.sinarmart.pos.service.SinkronisasiService;
 import javax.swing.*;
 import java.awt.*;
 
-/**
- * Komponen status bar untuk menampilkan status koneksi jaringan (Online/Offline),
- * tombol simulasi putus/sambung koneksi, dan tombol sinkronisasi antrean lokal.
- */
 public class IndikatorKoneksiBar extends JPanel {
     private final LayananServer server;
     private final AntreanKirim antrean;
@@ -33,7 +29,6 @@ public class IndikatorKoneksiBar extends JPanel {
         ));
         setBackground(new Color(245, 247, 250));
 
-        // Kiri: Indikator status
         JPanel pnlStatus = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         pnlStatus.setOpaque(false);
 
@@ -48,7 +43,6 @@ public class IndikatorKoneksiBar extends JPanel {
         pnlStatus.add(new JSeparator(SwingConstants.VERTICAL));
         pnlStatus.add(lblAntrean);
 
-        // Kanan: Tombol aksi simulasi
         JPanel pnlAksi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlAksi.setOpaque(false);
 
@@ -76,18 +70,18 @@ public class IndikatorKoneksiBar extends JPanel {
         int ukuranAntrean = antrean.getUkuranAntrean();
 
         if (online) {
-            lblStatus.setText("● ONLINE (Terhubung ke Layanan Server)");
-            lblStatus.setForeground(new Color(34, 139, 34)); // Hijau
+            lblStatus.setText("[ONLINE] Terhubung ke Server");
+            lblStatus.setForeground(new Color(34, 139, 34));
             btnToggleKoneksi.setText("Simulasi Putus Koneksi (Offline)");
             btnToggleKoneksi.setBackground(new Color(255, 235, 235));
         } else {
-            lblStatus.setText("● OFFLINE (Koneksi Terputus - Mode Antrean Lokal)");
-            lblStatus.setForeground(new Color(205, 38, 38)); // Merah
+            lblStatus.setText("[OFFLINE] Mode Antrean Lokal");
+            lblStatus.setForeground(new Color(205, 38, 38));
             btnToggleKoneksi.setText("Simulasi Sambung Koneksi (Online)");
             btnToggleKoneksi.setBackground(new Color(235, 255, 235));
         }
 
-        lblAntrean.setText("Antrean Belum Terkirim: " + ukuranAntrean);
+        lblAntrean.setText("Antrean: " + ukuranAntrean);
         btnSinkron.setEnabled(online && ukuranAntrean > 0);
     }
 
@@ -96,12 +90,11 @@ public class IndikatorKoneksiBar extends JPanel {
         server.setOnline(newStatus);
         perbaruiTampilan();
         if (newStatus && antrean.getUkuranAntrean() > 0) {
-            // Otomatis sinkronisasi ketika online kembali
             int terkirim = syncService.sinkronisasiSekarang();
             perbaruiTampilan();
             JOptionPane.showMessageDialog(this, 
-                "Koneksi tersambung kembali!\n" + terkirim + " transaksi dari antrean berhasil disinkronkan ke server pusat.",
-                "Sinkronisasi Otomatis", JOptionPane.INFORMATION_MESSAGE);
+                "Koneksi tersambung. " + terkirim + " transaksi berhasil dikirim ke server.",
+                "Sinkronisasi", JOptionPane.INFORMATION_MESSAGE);
         }
     }
 
@@ -109,7 +102,7 @@ public class IndikatorKoneksiBar extends JPanel {
         int terkirim = syncService.sinkronisasiSekarang();
         perbaruiTampilan();
         JOptionPane.showMessageDialog(this, 
-            terkirim + " transaksi berhasil dikirim ke server pusat.",
-            "Hasil Sinkronisasi", JOptionPane.INFORMATION_MESSAGE);
+            terkirim + " transaksi berhasil dikirim ke server.",
+            "Sinkronisasi", JOptionPane.INFORMATION_MESSAGE);
     }
 }

@@ -2,9 +2,6 @@ package com.sinarmart.pos.service;
 
 import com.sinarmart.pos.model.Barang;
 import com.sinarmart.pos.model.DetailTransaksi;
-import com.sinarmart.pos.model.Pembayaran;
-import com.sinarmart.pos.model.PembayaranNonTunai;
-import com.sinarmart.pos.model.PembayaranTunai;
 import com.sinarmart.pos.model.Shift;
 import com.sinarmart.pos.model.Transaksi;
 
@@ -13,15 +10,10 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Persistensi data lokal berbasis berkas JSON tanpa ketergantungan library eksternal.
- * Menangani pemuatan dan penyimpanan data Barang, Transaksi Lokal, dan Shift Kasir.
- */
 public class PenyimpananLokal {
     private static final DateTimeFormatter ISO_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
@@ -39,7 +31,6 @@ public class PenyimpananLokal {
             }
             String content = sb.toString();
 
-            // Sederhana: parse object JSON [ {...}, {...} ]
             if (content.startsWith("[") && content.endsWith("]")) {
                 content = content.substring(1, content.length() - 1).trim();
                 String[] objects = content.split("},\\s*\\{");
@@ -106,7 +97,6 @@ public class PenyimpananLokal {
             sb.append(String.format("    \"lunas\": %b,\n", t.isLunas()));
             sb.append(String.format("    \"statusKirim\": \"%s\",\n", t.getStatusKirim().name()));
             
-            // Detail items
             sb.append("    \"items\": [\n");
             List<DetailTransaksi> details = t.getDaftarDetail();
             for (int j = 0; j < details.size(); j++) {

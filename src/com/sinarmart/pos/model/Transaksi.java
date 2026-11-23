@@ -6,15 +6,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Entitas Transaksi Penjualan.
- * Mengimplementasikan aturan bisnis:
- * 2. Transaksi tidak dapat disimpan jika stok barang tidak mencukupi.
- * 3. Diskon 5% hanya berlaku untuk total belanja di atas Rp100.000 (tepat Rp100.000 tidak diskon).
- * 5. Nomor transaksi dibuat otomatis dan berurutan: TRX-yyyymmdd-nnnn.
- * 6. Transaksi yang sudah lunas tidak boleh diubah atau dihapus (immutable).
- * Kunci unik (Idempotency Key) dibuat sekali saat objek transaksi diinisiasi.
- */
 public class Transaksi {
     public enum StatusKirim {
         MENUNGGU_KIRIM,
@@ -47,7 +38,6 @@ public class Transaksi {
         this.statusKirim = StatusKirim.MENUNGGU_KIRIM;
     }
 
-    // Konstruktor fleksibel untuk pemulihan dari berkas JSON
     public Transaksi(String idTransaksi, String idempotencyKey, LocalDateTime waktuTransaksi, 
                      String namaKasir, StatusKirim statusKirim) {
         this.idTransaksi = idTransaksi;
@@ -64,22 +54,20 @@ public class Transaksi {
 
     public synchronized void tambahBarang(Barang barang, int jumlah) {
         if (lunas) {
-            throw new IllegalStateException("Transaksi yang sudah lunas tidak boleh diubah!");
+            throw new IllegalStateException("Transaksi yang sudah lunas tidak boleh diubah");
         }
         if (barang == null) {
-            throw new IllegalArgumentException("Barang tidak boleh null!");
+            throw new IllegalArgumentException("Barang tidak boleh null");
         }
         if (jumlah <= 0) {
-            throw new IllegalArgumentException("Jumlah harus lebih dari 0!");
+            throw new IllegalArgumentException("Jumlah harus lebih dari 0");
         }
 
-        // Cek apakah barang sudah ada di keranjang
         for (DetailTransaksi d : daftarDetail) {
             if (d.getBarang().getKodeBarang().equals(barang.getKodeBarang())) {
                 int totalPermintaan = d.getJumlah() + jumlah;
                 if (barang.getStok() < totalPermintaan) {
-                    throw new IllegalStateException("Stok tidak mencukupi untuk " + barang.getNamaBarang() + 
-                                                    "! (Tersedia: " + barang.getStok() + ", Diminta: " + totalPermintaan + ")");
+                    throw new IllegalStateException("Stok tidak mencukupi untuk " + barang.getNamaBarang());
                 }
                 d.setJumlah(totalPermintaan);
                 hitungTotal();
@@ -87,10 +75,8 @@ public class Transaksi {
             }
         }
 
-        // Jika belum ada
         if (barang.getStok() < jumlah) {
-            throw new IllegalStateException("Stok tidak mencukupi untuk " + barang.getNamaBarang() + 
-                                            "! (Tersedia: " + barang.getStok() + ", Diminta: " + jumlah + ")");
+            throw new IllegalStateException("Stok tidak mencukupi untuk " + barang.getNamaBarang());
         }
         daftarDetail.add(new DetailTransaksi(barang, jumlah));
         hitungTotal();
@@ -98,7 +84,7 @@ public class Transaksi {
 
     public synchronized void ubahJumlahBarang(String kodeBarang, int jumlahBaru) {
         if (lunas) {
-            throw new IllegalStateException("Transaksi yang sudah lunas tidak boleh diubah!");
+            throw new IllegalStateException("Transaksi yang sudah lunas tidak boleh diubah");
         }
         if (jumlahBaru <= 0) {
             hapusBarang(kodeBarang);
@@ -108,8 +94,7 @@ public class Transaksi {
         for (DetailTransaksi d : daftarDetail) {
             if (d.getBarang().getKodeBarang().equals(kodeBarang)) {
                 if (d.getBarang().getStok() < jumlahBaru) {
-                    throw new IllegalStateException("Stok tidak mencukupi untuk " + d.getBarang().getNamaBarang() + 
-                                                    "! (Tersedia: " + d.getBarang().getStok() + ", Diminta: " + jumlahBaru + ")");
+                    throw new IllegalStateException("Stok tidak mencukupi untuk " + d.getBarang().getNamaBarang());
                 }
                 d.setJumlah(jumlahBaru);
                 hitungTotal();
@@ -120,7 +105,7 @@ public class Transaksi {
 
     public synchronized void hapusBarang(String kodeBarang) {
         if (lunas) {
-            throw new IllegalStateException("Transaksi yang sudah lunas tidak boleh diubah!");
+            throw new IllegalStateException("Transaksi yang sudah lunas tidak boleh diubah");
         }
         daftarDetail.removeIf(d -> d.getBarang().getKodeBarang().equals(kodeBarang));
         hitungTotal();
@@ -132,8 +117,6 @@ public class Transaksi {
             this.subtotal += d.getSubtotal();
         }
 
-        // Aturan 3: Diskon 5% hanya berlaku untuk total belanja DI ATAS Rp100.000
-        // (tepat Rp100.000 tidak diskon)
         if (this.subtotal > 100000.0) {
             this.diskon = this.subtotal * 0.05;
         } else {
@@ -143,40 +126,33 @@ public class Transaksi {
         this.totalAkhir = this.subtotal - this.diskon;
     }
 
-    /**
-     * Memproses pelunasan transaksi.
-     * Mengurangi stok barang fisik dan mengunci transaksi (immutable).
-     */
     public synchronized void selesaikanTransaksi(Pembayaran pembayaran) {
         if (lunas) {
-            throw new IllegalStateException("Transaksi sudah berstatus lunas!");
+            throw new IllegalStateException("Transaksi sudah lunas");
         }
         if (daftarDetail.isEmpty()) {
-            throw new IllegalStateException("Keranjang belanja kosong!");
+            throw new IllegalStateException("Keranjang masih kosong");
         }
         if (pembayaran == null) {
-            throw new IllegalArgumentException("Objek pembayaran tidak boleh null!");
+            throw new IllegalArgumentException("Pembayaran tidak boleh null");
         }
 
         hitungTotal();
 
         if (!pembayaran.validasi()) {
-            throw new IllegalStateException("Nominal pembayaran tidak valid atau kurang dari total belanja!");
+            throw new IllegalStateException("Nominal pembayaran tidak mencukupi");
         }
 
-        // Validasi ketersediaan stok sekali lagi sebelum potong
         for (DetailTransaksi d : daftarDetail) {
             if (d.getBarang().getStok() < d.getJumlah()) {
-                throw new IllegalStateException("Gagal memproses pembayaran: Stok " + 
-                                                d.getBarang().getNamaBarang() + " tidak mencukupi!");
+                throw new IllegalStateException("Stok " + d.getBarang().getNamaBarang() + " tidak mencukupi");
             }
         }
 
-        // Potong stok barang
         for (DetailTransaksi d : daftarDetail) {
             boolean berhasil = d.getBarang().kurangiStok(d.getJumlah());
             if (!berhasil) {
-                throw new IllegalStateException("Gagal mengurangi stok untuk " + d.getBarang().getNamaBarang());
+                throw new IllegalStateException("Gagal mengurangi stok " + d.getBarang().getNamaBarang());
             }
         }
 
@@ -184,7 +160,6 @@ public class Transaksi {
         this.lunas = true;
     }
 
-    // Getters
     public String getIdTransaksi() { return idTransaksi; }
     public String getIdempotencyKey() { return idempotencyKey; }
     public LocalDateTime getWaktuTransaksi() { return waktuTransaksi; }

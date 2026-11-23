@@ -1,8 +1,5 @@
 package com.sinarmart.pos.model;
 
-/**
- * Merepresentasikan baris item dalam suatu transaksi penjualan.
- */
 public class DetailTransaksi {
     private Barang barang;
     private int jumlah;
@@ -10,10 +7,10 @@ public class DetailTransaksi {
 
     public DetailTransaksi(Barang barang, int jumlah) {
         if (barang == null) {
-            throw new IllegalArgumentException("Barang tidak boleh null!");
+            throw new IllegalArgumentException("Barang tidak boleh null");
         }
         if (jumlah <= 0) {
-            throw new IllegalArgumentException("Jumlah barang harus minimal 1!");
+            throw new IllegalArgumentException("Jumlah minimal 1");
         }
         this.barang = barang;
         this.jumlah = jumlah;
@@ -22,10 +19,10 @@ public class DetailTransaksi {
 
     public DetailTransaksi(Barang barang, int jumlah, double hargaSatuan) {
         if (barang == null) {
-            throw new IllegalArgumentException("Barang tidak boleh null!");
+            throw new IllegalArgumentException("Barang tidak boleh null");
         }
         if (jumlah <= 0) {
-            throw new IllegalArgumentException("Jumlah barang harus minimal 1!");
+            throw new IllegalArgumentException("Jumlah minimal 1");
         }
         this.barang = barang;
         this.jumlah = jumlah;
@@ -40,7 +37,7 @@ public class DetailTransaksi {
     public int getJumlah() { return jumlah; }
     public void setJumlah(int jumlah) {
         if (jumlah <= 0) {
-            throw new IllegalArgumentException("Jumlah barang harus minimal 1!");
+            throw new IllegalArgumentException("Jumlah minimal 1");
         }
         this.jumlah = jumlah;
     }

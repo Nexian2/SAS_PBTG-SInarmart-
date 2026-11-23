@@ -6,10 +6,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Service pengorkestrasi sinkronisasi transaksi offline ke server pusat.
- * Menyediakan listener untuk pembaruan status ke GUI kasir.
- */
 public class SinkronisasiService {
     public interface SinkronisasiListener {
         void onSinkronisasiSelesai(int jumlahTerkirim, int sisaAntrean);
@@ -34,9 +30,6 @@ public class SinkronisasiService {
         listeners.add(l);
     }
 
-    /**
-     * Memicu sinkronisasi data antrean ke server.
-     */
     public synchronized int sinkronisasiSekarang() {
         if (!server.isOnline()) {
             notifyListeners(0, antreanKirim.getUkuranAntrean());
@@ -48,7 +41,7 @@ public class SinkronisasiService {
             try {
                 PenyimpananLokal.simpanTransaksiLokal(berkasTransaksiLokal, daftarTransaksiLokal);
             } catch (Exception e) {
-                System.err.println("Gagal menyimpan pembaruan status kirim ke transaksi_lokal.json: " + e.getMessage());
+                System.err.println("Gagal menyimpan pembaruan transaksi: " + e.getMessage());
             }
         }
 

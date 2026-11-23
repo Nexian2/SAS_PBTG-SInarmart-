@@ -11,10 +11,6 @@ import java.awt.*;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
-/**
- * Panel Riwayat Transaksi Lokal Kasir.
- * Menampilkan transaksi lunas beserta status sinkronisasinya (Menunggu kirim / Terkirim).
- */
 public class RiwayatPanel extends JPanel {
     private final List<Transaksi> daftarTransaksi;
     private final SinkronisasiService syncService;
@@ -31,9 +27,8 @@ public class RiwayatPanel extends JPanel {
         setLayout(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
-        // Header kontrol
         JPanel pnlHeader = new JPanel(new BorderLayout());
-        JLabel lblTitle = new JLabel("Riwayat Transaksi Lokal Kasir");
+        JLabel lblTitle = new JLabel("Riwayat Transaksi Lokal");
         lblTitle.setFont(new Font("SansSerif", Font.BOLD, 15));
         pnlHeader.add(lblTitle, BorderLayout.WEST);
 
@@ -41,13 +36,13 @@ public class RiwayatPanel extends JPanel {
         JButton btnLihatStruk = new JButton("Lihat Struk");
         btnLihatStruk.addActionListener(e -> lihatStrukTerpilih());
 
-        JButton btnKirimUlang = new JButton("Kirim Ulang Antrean");
+        JButton btnKirimUlang = new JButton("Kirim Antrean");
         btnKirimUlang.addActionListener(e -> {
             int terkirim = syncService.sinkronisasiSekarang();
             perbaruiTabel();
             JOptionPane.showMessageDialog(this, 
-                terkirim + " transaksi berhasil dikirim ke server pusat.",
-                "Sinkronisasi Antrean", JOptionPane.INFORMATION_MESSAGE);
+                terkirim + " transaksi berhasil dikirim ke server.",
+                "Sinkronisasi", JOptionPane.INFORMATION_MESSAGE);
         });
 
         JButton btnRefresh = new JButton("Refresh");
@@ -60,27 +55,25 @@ public class RiwayatPanel extends JPanel {
 
         add(pnlHeader, BorderLayout.NORTH);
 
-        // Tabel Riwayat
         String[] columns = {"No Transaksi", "Waktu", "Kasir", "Subtotal", "Diskon", "Total Akhir", "Metode", "Status Kirim"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override public boolean isCellEditable(int row, int col) { return false; }
         };
         tabelRiwayat = new JTable(tableModel);
-        tabelRiwayat.setRowHeight(26);
+        tabelRiwayat.setRowHeight(24);
         tabelRiwayat.setFont(new Font("SansSerif", Font.PLAIN, 12));
 
-        // Custom renderer untuk Status Kirim
         tabelRiwayat.getColumnModel().getColumn(7).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, 
                                                            boolean hasFocus, int row, int column) {
                 Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 if ("TERKIRIM".equals(value)) {
-                    setForeground(new Color(34, 139, 34)); // Hijau
-                    setText("✔ TERKIRIM");
+                    setForeground(new Color(34, 139, 34));
+                    setText("TERKIRIM");
                 } else {
-                    setForeground(new Color(205, 38, 38)); // Merah
-                    setText("⏳ MENUNGGU KIRIM");
+                    setForeground(new Color(205, 38, 38));
+                    setText("MENUNGGU KIRIM");
                 }
                 return c;
             }
@@ -112,7 +105,7 @@ public class RiwayatPanel extends JPanel {
     private void lihatStrukTerpilih() {
         int row = tabelRiwayat.getSelectedRow();
         if (row == -1) {
-            JOptionPane.showMessageDialog(this, "Pilih transaksi terlebih dahulu pada tabel!", "Pemberitahuan", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Pilih transaksi terlebih dahulu", "Pemberitahuan", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
