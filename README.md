@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="sinar-mart-logo.png" alt="Sinar Mart Logo" width="220">
+  <img src="sinar-mart.png" alt="Sinar Mart Logo" width="220">
 
   <h1>Aplikasi Kasir Toko Sinar Mart</h1>
   <p>Proyek SAS Mata Pelajaran Pemrograman Berbasis Teks dan Grafis (PBTG) — Kelas XI RPL.</p>
