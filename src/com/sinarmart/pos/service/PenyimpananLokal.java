@@ -171,9 +171,11 @@ public class PenyimpananLokal {
         int idx = raw.indexOf(target);
         if (idx == -1) return 0.0;
         int start = idx + target.length();
+        int end = raw.length();
         int comma = raw.indexOf(",", start);
+        if (comma != -1) end = comma;
         int brace = raw.indexOf("}", start);
-        int end = (comma != -1 && comma < brace) ? comma : (brace != -1 ? brace : raw.length());
+        if (brace != -1 && brace < end) end = brace;
         try {
             return Double.parseDouble(raw.substring(start, end).trim());
         } catch (NumberFormatException e) {

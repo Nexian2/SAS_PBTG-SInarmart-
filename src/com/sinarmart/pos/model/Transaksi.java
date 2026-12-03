@@ -52,6 +52,23 @@ public class Transaksi {
         this.statusKirim = statusKirim != null ? statusKirim : StatusKirim.MENUNGGU_KIRIM;
     }
 
+    public static Transaksi pulihkan(String idTransaksi, String idempotencyKey,
+                                     LocalDateTime waktuTransaksi, String namaKasir,
+                                     StatusKirim statusKirim, boolean lunas,
+                                     Pembayaran pembayaran, List<DetailTransaksi> detail,
+                                     double subtotal, double diskon, double totalAkhir) {
+        Transaksi t = new Transaksi(idTransaksi, idempotencyKey, waktuTransaksi, namaKasir, statusKirim);
+        if (detail != null) {
+            t.daftarDetail.addAll(detail);
+        }
+        t.subtotal = subtotal;
+        t.diskon = diskon;
+        t.totalAkhir = totalAkhir;
+        t.lunas = lunas;
+        t.pembayaran = pembayaran;
+        return t;
+    }
+
     public synchronized void tambahBarang(Barang barang, int jumlah) {
         if (lunas) {
             throw new IllegalStateException("Transaksi yang sudah lunas tidak boleh diubah");

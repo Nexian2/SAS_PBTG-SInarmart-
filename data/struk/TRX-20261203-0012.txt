@@ -1,0 +1,14 @@
+        TOKO SINAR MART
+   Jl. Mawar No. 12, Kota Contoh
+----------------------------------
+No   : TRX-20261203-0012
+Tgl  : 03/12/2026 11:16
+Kasir: Rina
+----------------------------------
+Sabun Mandi    5 x 4.500    22.500
+----------------------------------
+Subtotal                    22.500
+TOTAL                       22.500
+QRIS                        22.500
+----------------------------------
+  Terima kasih, selamat belanja

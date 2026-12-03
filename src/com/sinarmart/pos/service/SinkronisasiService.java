@@ -2,7 +2,6 @@ package com.sinarmart.pos.service;
 
 import com.sinarmart.pos.model.Transaksi;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,16 +12,14 @@ public class SinkronisasiService {
 
     private final AntreanKirim antreanKirim;
     private final LayananServer server;
-    private final File berkasTransaksiLokal;
     private final List<Transaksi> daftarTransaksiLokal;
     private final List<SinkronisasiListener> listeners;
 
-    public SinkronisasiService(AntreanKirim antreanKirim, LayananServer server, 
-                               List<Transaksi> daftarTransaksiLokal, File berkasTransaksiLokal) {
+    public SinkronisasiService(AntreanKirim antreanKirim, LayananServer server,
+                               List<Transaksi> daftarTransaksiLokal) {
         this.antreanKirim = antreanKirim;
         this.server = server;
         this.daftarTransaksiLokal = daftarTransaksiLokal;
-        this.berkasTransaksiLokal = berkasTransaksiLokal;
         this.listeners = new ArrayList<>();
     }
 
@@ -37,9 +34,9 @@ public class SinkronisasiService {
         }
 
         int terkirim = antreanKirim.prosesKirim(server);
-        if (terkirim > 0 && berkasTransaksiLokal != null) {
+        if (terkirim > 0) {
             try {
-                PenyimpananLokal.simpanTransaksiLokal(berkasTransaksiLokal, daftarTransaksiLokal);
+                DatabaseLokal.simpanTransaksi(daftarTransaksiLokal);
             } catch (Exception e) {
                 System.err.println("Gagal menyimpan pembaruan transaksi: " + e.getMessage());
             }

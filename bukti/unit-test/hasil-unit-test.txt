@@ -1,0 +1,35 @@
+=== RUNNING UNIT TESTS ===
+
+[1] BarangTest:
+  [PASS] Harga jual tidak boleh lebih rendah dari harga beli
+  [PASS] Pengurangan stok berhasil jika stok cukup
+  [PASS] Pengurangan stok gagal jika stok tidak cukup
+  [PASS] Peringatan stok minimum
+
+[2] DiskonTest:
+  [PASS] Belanja di bawah 100.000 tidak mendapat diskon
+  [PASS] Belanja tepat 100.000 tidak mendapat diskon
+  [PASS] Belanja di atas 100.000 (119.000) mendapat diskon 5% (5.950)
+
+[3] TransaksiTest:
+  [PASS] Setiap transaksi memiliki Idempotency Key unik
+  [PASS] Stok berkurang setelah transaksi lunas
+  [PASS] Transaksi lunas tidak dapat diubah
+
+[4] PembayaranTest:
+  [PASS] Pembayaran tunai nominal pas kembalian 0
+  [PASS] Pembayaran tunai nominal kurang harus ditolak
+  [PASS] Kalkulasi kembalian tunai (Total 113.050, Tunai 120.000)
+  [PASS] Pembayaran non-tunai kembalian selalu 0
+
+[5] ShiftTest:
+  [PASS] Perhitungan selisih kas fisik laci kasir
+  [PASS] Transaksi ditolak jika shift sudah ditutup
+  [PASS] Shift kedua oleh kasir yang sama ditolak selama shift pertama aktif
+  [PASS] Shift kedua oleh kasir berbeda diizinkan, dan setelah ditutup kasir yang sama boleh buka lagi
+
+[6] SinkronisasiIdempotentTest:
+  [PASS] Simulasi Offline: Transaksi lunas masuk AntreanKirim
+  [PASS] Kirim ulang tidak menduplikasi transaksi di server
+
+=== SUMMARY: 20 passed, 0 failed ===

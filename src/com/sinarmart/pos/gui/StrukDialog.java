@@ -18,10 +18,8 @@ public class StrukDialog extends JDialog {
         String teksStruk = Struk.generateTeksStruk(transaksi);
 
         JTextArea txtArea = new JTextArea(teksStruk);
-        txtArea.setFont(new Font("Monospaced", Font.PLAIN, 12));
         txtArea.setEditable(false);
         txtArea.setMargin(new Insets(15, 20, 15, 20));
-        txtArea.setBackground(new Color(255, 255, 250));
 
         JScrollPane scroll = new JScrollPane(txtArea);
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -30,8 +28,6 @@ public class StrukDialog extends JDialog {
         JPanel pnlAksi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
 
         JButton btnSimpanTxt = new JButton("Simpan ke .txt");
-        btnSimpanTxt.setBackground(new Color(70, 130, 180));
-        btnSimpanTxt.setForeground(Color.WHITE);
         btnSimpanTxt.addActionListener(e -> {
             try {
                 File f = Struk.cetakKeFile(transaksi, folderStruk);

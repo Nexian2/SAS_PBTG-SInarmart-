@@ -40,5 +40,31 @@ public class ShiftTest {
             }
             TestRunner.assertTrue(blocked, "Transaksi pada shift tertutup harus ditolak");
         });
+
+        TestRunner.test("Shift kedua oleh kasir yang sama ditolak selama shift pertama aktif", () -> {
+            java.util.List<Shift> daftarShift = new java.util.ArrayList<>();
+            daftarShift.add(new Shift("SHIFT-03", "Rina", 100000));
+
+            boolean blocked = false;
+            try {
+                Shift.validasiBukaShift(daftarShift, "Rina");
+            } catch (IllegalStateException e) {
+                blocked = true;
+            }
+            TestRunner.assertTrue(blocked, "Pembukaan shift kedua oleh kasir yang sama harus ditolak");
+        });
+
+        TestRunner.test("Shift kedua oleh kasir berbeda diizinkan, dan setelah ditutup kasir yang sama boleh buka lagi", () -> {
+            java.util.List<Shift> daftarShift = new java.util.ArrayList<>();
+            Shift pertama = new Shift("SHIFT-04", "Rina", 100000);
+            daftarShift.add(pertama);
+
+            // Kasir lain tidak terpengaruh
+            Shift.validasiBukaShift(daftarShift, "Budi");
+
+            // Setelah shift pertama ditutup, Rina boleh buka shift baru
+            pertama.tutupShift(100000);
+            Shift.validasiBukaShift(daftarShift, "Rina");
+        });
     }
 }

@@ -7,6 +7,8 @@ import com.sinarmart.pos.service.AntreanKirim;
 import com.sinarmart.pos.service.LayananServer;
 import com.sinarmart.pos.service.SinkronisasiService;
 
+import java.util.ArrayList;
+
 public class SinkronisasiIdempotentTest {
     public void runAll() {
         TestRunner.test("Simulasi Offline: Transaksi lunas masuk AntreanKirim", () -> {
@@ -14,7 +16,7 @@ public class SinkronisasiIdempotentTest {
             server.setOnline(false);
 
             AntreanKirim antrean = new AntreanKirim();
-            SinkronisasiService sync = new SinkronisasiService(antrean, server, null, null);
+            SinkronisasiService sync = new SinkronisasiService(antrean, server, new ArrayList<>());
 
             Barang b = new Barang("B-01", "Beras 5 kg", "Sembako", "Karung", 60000, 68000, 10, 2);
             Transaksi t = new Transaksi("TRX-20261205-0007", "Rina");

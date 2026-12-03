@@ -1,7 +1,11 @@
 bin/
 *.class
 *.jar
+!lib/*.jar
 .DS_Store
 *.log
 data/transaksi_lokal.json
 data/shift.json
+data/*.db
+data/.app.lock
+db.properties

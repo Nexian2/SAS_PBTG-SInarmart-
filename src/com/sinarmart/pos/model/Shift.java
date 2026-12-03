@@ -1,11 +1,12 @@
 package com.sinarmart.pos.model;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class Shift {
     private final String idShift;
     private final String namaKasir;
-    private final LocalDateTime waktuBuka;
+    private LocalDateTime waktuBuka;
     private LocalDateTime waktuTutup;
     private final double modalAwal;
     private double totalPenjualanTunai;
@@ -29,6 +30,36 @@ public class Shift {
         this.uangFisikLaci = 0.0;
         this.selisih = 0.0;
         this.aktif = true;
+    }
+
+
+    public static Shift pulihkan(String idShift, String namaKasir, LocalDateTime waktuBuka,
+                                 LocalDateTime waktuTutup, double modalAwal,
+                                 double totalPenjualanTunai, double totalPenjualanNonTunai,
+                                 double uangFisikLaci, double selisih, boolean aktif) {
+        Shift s = new Shift(idShift, namaKasir, modalAwal);
+        if (waktuBuka != null) {
+            s.waktuBuka = waktuBuka;
+        }
+        s.waktuTutup = waktuTutup;
+        s.totalPenjualanTunai = totalPenjualanTunai;
+        s.totalPenjualanNonTunai = totalPenjualanNonTunai;
+        s.uangFisikLaci = uangFisikLaci;
+        s.selisih = selisih;
+        s.aktif = aktif;
+        return s;
+    }
+
+
+    public static void validasiBukaShift(List<Shift> daftarShift, String namaKasir) {
+        if (daftarShift == null || namaKasir == null) return;
+        for (Shift s : daftarShift) {
+            if (s.isAktif() && s.getNamaKasir().equalsIgnoreCase(namaKasir.trim())) {
+                throw new IllegalStateException(
+                    "Kasir \"" + namaKasir.trim() + "\" sudah memiliki shift aktif ("
+                    + s.getIdShift() + "). Tutup shift terlebih dahulu.");
+            }
+        }
     }
 
     public synchronized void catatTransaksi(Transaksi transaksi) {

@@ -24,7 +24,6 @@ public class KasirPanel extends JPanel {
 
     private Shift shiftAktif;
     private Transaksi transaksiAktif;
-    private int counterTrxHariIni;
 
     private JTextField txtCari;
     private JTable tabelKatalog;
@@ -55,7 +54,6 @@ public class KasirPanel extends JPanel {
         this.fileTransaksi = fileTransaksi;
         this.folderStruk = folderStruk;
         this.onTransaksiSelesai = onTransaksiSelesai;
-        this.counterTrxHariIni = daftarTransaksiLokal.size() + 1;
 
         setLayout(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
@@ -70,6 +68,14 @@ public class KasirPanel extends JPanel {
         mulaiTransaksiBaru();
     }
 
+    /** Dipanggil setelah admin gudang mengubah data barang. */
+    public void perbaruiKatalog() {
+        if (modelKatalog != null) {
+            filterKatalog();
+        }
+        perbaruiRingkasan();
+    }
+
     private void mulaiTransaksiBaru() {
         if (shiftAktif == null || !shiftAktif.isAktif()) {
             transaksiAktif = null;
@@ -77,8 +83,8 @@ public class KasirPanel extends JPanel {
             return;
         }
 
-        String tgl = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
-        String noTrx = String.format("TRX-%s-%04d", tgl, counterTrxHariIni);
+        String noTrx = PenomoranTransaksi.berikutnya(
+            daftarTransaksiLokal, java.time.LocalDate.now());
         transaksiAktif = new Transaksi(noTrx, shiftAktif.getNamaKasir());
 
         if (lblNoTrx != null) lblNoTrx.setText("No Transaksi: " + noTrx);
@@ -117,8 +123,6 @@ public class KasirPanel extends JPanel {
         JLabel lblQty = new JLabel("Jumlah: ");
         JSpinner spinQty = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
         JButton btnTambah = new JButton("Tambah ke Keranjang");
-        btnTambah.setBackground(new Color(60, 179, 113));
-        btnTambah.setForeground(Color.WHITE);
         btnTambah.addActionListener(e -> {
             int row = tabelKatalog.getSelectedRow();
             if (row == -1) {
@@ -146,7 +150,6 @@ public class KasirPanel extends JPanel {
 
         JPanel pnlTop = new JPanel(new BorderLayout());
         lblNoTrx = new JLabel("No Transaksi: -");
-        lblNoTrx.setFont(new Font("SansSerif", Font.BOLD, 14));
         pnlTop.add(lblNoTrx, BorderLayout.WEST);
 
         JButton btnBatalSemua = new JButton("Kosongkan");
@@ -192,19 +195,14 @@ public class KasirPanel extends JPanel {
 
         pnlRingkasan.add(new JLabel("Subtotal:"));
         lblSubtotal = new JLabel("Rp 0", SwingConstants.RIGHT);
-        lblSubtotal.setFont(new Font("SansSerif", Font.PLAIN, 13));
         pnlRingkasan.add(lblSubtotal);
 
-        pnlRingkasan.add(new JLabel("Diskon (5% jika > Rp100.000):"));
+        pnlRingkasan.add(new JLabel("Diskon 5%:"));
         lblDiskon = new JLabel("Rp 0", SwingConstants.RIGHT);
-        lblDiskon.setFont(new Font("SansSerif", Font.BOLD, 13));
-        lblDiskon.setForeground(new Color(34, 139, 34));
         pnlRingkasan.add(lblDiskon);
 
         pnlRingkasan.add(new JLabel("TOTAL:"));
         lblTotalAkhir = new JLabel("Rp 0", SwingConstants.RIGHT);
-        lblTotalAkhir.setFont(new Font("SansSerif", Font.BOLD, 16));
-        lblTotalAkhir.setForeground(new Color(178, 34, 34));
         pnlRingkasan.add(lblTotalAkhir);
 
         pnlBottom.add(pnlRingkasan);
@@ -234,7 +232,6 @@ public class KasirPanel extends JPanel {
 
         pnlBayar.add(new JLabel("Nominal Bayar:"));
         txtNominalBayar = new JTextField();
-        txtNominalBayar.setFont(new Font("SansSerif", Font.BOLD, 13));
         txtNominalBayar.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { hitungKembalian(); }
             @Override public void removeUpdate(DocumentEvent e) { hitungKembalian(); }
@@ -244,13 +241,9 @@ public class KasirPanel extends JPanel {
 
         pnlBayar.add(new JLabel("Kembalian:"));
         lblKembalian = new JLabel("Rp 0", SwingConstants.RIGHT);
-        lblKembalian.setFont(new Font("SansSerif", Font.BOLD, 13));
         pnlBayar.add(lblKembalian);
 
         btnBayar = new JButton("Bayar & Cetak Struk");
-        btnBayar.setBackground(new Color(30, 144, 255));
-        btnBayar.setForeground(Color.WHITE);
-        btnBayar.setFont(new Font("SansSerif", Font.BOLD, 13));
         btnBayar.addActionListener(e -> prosesBayar());
         pnlBayar.add(new JLabel());
         pnlBayar.add(btnBayar);
@@ -367,10 +360,8 @@ public class KasirPanel extends JPanel {
         lblSubtotal.setText("Rp " + Struk.formatRupiah(transaksiAktif.getSubtotal()));
         if (transaksiAktif.getDiskon() > 0) {
             lblDiskon.setText("-Rp " + Struk.formatRupiah(transaksiAktif.getDiskon()));
-            lblDiskon.setForeground(new Color(34, 139, 34));
         } else {
             lblDiskon.setText("Rp 0");
-            lblDiskon.setForeground(Color.GRAY);
         }
         lblTotalAkhir.setText("Rp " + Struk.formatRupiah(transaksiAktif.getTotalAkhir()));
         hitungKembalian();
@@ -381,7 +372,6 @@ public class KasirPanel extends JPanel {
         String m = (String) cmbMetode.getSelectedItem();
         if (!"Tunai".equals(m)) {
             lblKembalian.setText("Rp 0");
-            lblKembalian.setForeground(Color.BLACK);
             return;
         }
 
@@ -390,14 +380,11 @@ public class KasirPanel extends JPanel {
             double kembalian = bayar - transaksiAktif.getTotalAkhir();
             if (kembalian >= 0) {
                 lblKembalian.setText("Rp " + Struk.formatRupiah(kembalian));
-                lblKembalian.setForeground(new Color(34, 139, 34));
             } else {
                 lblKembalian.setText("Kurang: Rp " + Struk.formatRupiah(Math.abs(kembalian)));
-                lblKembalian.setForeground(new Color(205, 38, 38));
             }
         } catch (NumberFormatException e) {
             lblKembalian.setText("-");
-            lblKembalian.setForeground(Color.BLACK);
         }
     }
 
@@ -439,8 +426,8 @@ public class KasirPanel extends JPanel {
             daftarTransaksiLokal.add(transaksiAktif);
             shiftAktif.catatTransaksi(transaksiAktif);
 
-            if (fileBarang != null) PenyimpananLokal.simpanBarang(fileBarang, daftarBarang);
-            if (fileTransaksi != null) PenyimpananLokal.simpanTransaksiLokal(fileTransaksi, daftarTransaksiLokal);
+            if (fileBarang != null) DatabaseLokal.simpanBarang(daftarBarang);
+            if (fileTransaksi != null) DatabaseLokal.simpanTransaksi(daftarTransaksiLokal);
 
             Struk.cetakKeFile(transaksiAktif, folderStruk);
             syncService.sinkronisasiSekarang();
@@ -454,7 +441,6 @@ public class KasirPanel extends JPanel {
                 onTransaksiSelesai.accept(transaksiAktif);
             }
 
-            counterTrxHariIni++;
             mulaiTransaksiBaru();
 
         } catch (Exception ex) {

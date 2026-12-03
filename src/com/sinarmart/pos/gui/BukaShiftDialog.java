@@ -11,22 +11,31 @@ public class BukaShiftDialog extends JDialog {
     private Shift shiftDibuat;
 
     public BukaShiftDialog(Frame parent, int nomorUrutShift) {
+        this(parent, nomorUrutShift, null);
+    }
+
+    public BukaShiftDialog(Frame parent, int nomorUrutShift, String namaKasirDefault) {
         super(parent, "Buka Shift Kasir", true);
         setLayout(new BorderLayout(15, 15));
         setSize(400, 240);
         setLocationRelativeTo(parent);
         setResizable(false);
 
+        boolean namaTerkunci = namaKasirDefault != null && !namaKasirDefault.trim().isEmpty();
+
         JPanel pnlForm = new JPanel(new GridLayout(3, 2, 10, 15));
         pnlForm.setBorder(BorderFactory.createEmptyBorder(20, 25, 10, 25));
 
         pnlForm.add(new JLabel("ID Shift:"));
         JLabel lblIdShift = new JLabel("SHIFT-" + String.format("%03d", nomorUrutShift));
-        lblIdShift.setFont(new Font("SansSerif", Font.BOLD, 13));
         pnlForm.add(lblIdShift);
 
         pnlForm.add(new JLabel("Nama Kasir:"));
-        txtNamaKasir = new JTextField("Rina");
+        txtNamaKasir = new JTextField(namaTerkunci ? namaKasirDefault.trim() : "Rina");
+        if (namaTerkunci) {
+            txtNamaKasir.setEditable(false);
+            txtNamaKasir.setToolTipText("Nama mengikuti akun yang login");
+        }
         pnlForm.add(txtNamaKasir);
 
         pnlForm.add(new JLabel("Modal Awal (Rp):"));
@@ -43,8 +52,6 @@ public class BukaShiftDialog extends JDialog {
         });
 
         JButton btnBuka = new JButton("Buka Shift");
-        btnBuka.setBackground(new Color(46, 139, 87));
-        btnBuka.setForeground(Color.WHITE);
         btnBuka.addActionListener(e -> {
             String nama = txtNamaKasir.getText().trim();
             if (nama.isEmpty()) {

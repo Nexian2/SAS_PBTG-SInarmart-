@@ -29,7 +29,6 @@ public class TutupShiftDialog extends JDialog {
         pnlContent.setBorder(BorderFactory.createEmptyBorder(20, 25, 10, 25));
 
         JLabel title = new JLabel("Rekapitulasi Shift: " + shift.getIdShift() + " (" + shift.getNamaKasir() + ")");
-        title.setFont(new Font("SansSerif", Font.BOLD, 14));
         title.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlContent.add(title);
         pnlContent.add(Box.createVerticalStrut(15));
@@ -48,8 +47,6 @@ public class TutupShiftDialog extends JDialog {
 
         pnlInfo.add(new JLabel("Uang Seharusnya di Laci:"));
         JLabel lblSeharusnya = new JLabel("Rp " + Struk.formatRupiah(shift.getUangSeharusnyaDiLaci()));
-        lblSeharusnya.setFont(new Font("SansSerif", Font.BOLD, 13));
-        lblSeharusnya.setForeground(new Color(0, 102, 204));
         pnlInfo.add(lblSeharusnya);
 
         pnlContent.add(pnlInfo);
@@ -62,12 +59,10 @@ public class TutupShiftDialog extends JDialog {
 
         pnlFisik.add(new JLabel("Uang Fisik di Laci (Rp):"));
         txtUangFisik = new JTextField();
-        txtUangFisik.setFont(new Font("SansSerif", Font.BOLD, 13));
         pnlFisik.add(txtUangFisik);
 
         pnlFisik.add(new JLabel("Selisih:"));
         lblSelisih = new JLabel("Rp 0");
-        lblSelisih.setFont(new Font("SansSerif", Font.BOLD, 13));
         pnlFisik.add(lblSelisih);
 
         pnlContent.add(pnlFisik);
@@ -84,17 +79,13 @@ public class TutupShiftDialog extends JDialog {
                     double selisih = fisik - shift.getUangSeharusnyaDiLaci();
                     if (selisih == 0) {
                         lblSelisih.setText("Rp 0 (Pas)");
-                        lblSelisih.setForeground(new Color(34, 139, 34));
                     } else if (selisih > 0) {
                         lblSelisih.setText("+Rp " + Struk.formatRupiah(selisih) + " (Lebih)");
-                        lblSelisih.setForeground(new Color(0, 102, 204));
                     } else {
                         lblSelisih.setText("-Rp " + Struk.formatRupiah(Math.abs(selisih)) + " (Kurang)");
-                        lblSelisih.setForeground(new Color(205, 38, 38));
                     }
                 } catch (NumberFormatException ex) {
                     lblSelisih.setText("-");
-                    lblSelisih.setForeground(Color.BLACK);
                 }
             }
         });
@@ -104,8 +95,6 @@ public class TutupShiftDialog extends JDialog {
         btnBatal.addActionListener(e -> dispose());
 
         JButton btnTutup = new JButton("Tutup Shift");
-        btnTutup.setBackground(new Color(205, 38, 38));
-        btnTutup.setForeground(Color.WHITE);
         btnTutup.addActionListener(e -> {
             try {
                 double fisik = Double.parseDouble(txtUangFisik.getText().trim());

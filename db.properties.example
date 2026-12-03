@@ -1,0 +1,8 @@
+# Konfigurasi koneksi MySQL (XAMPP/LAMP)
+# Salin file ini menjadi db.properties lalu sesuaikan bila perlu.
+
+host=localhost
+port=3306
+user=root
+password=
+database=sinarmart
