@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * Dialog konfirmasi penerimaan barang dari pemasok (P2).
- * Admin mencocokkan jumlah fisik dengan faktur sebelum stok ditambah.
+ * Admin mencocokkan jumlah fisik faktur, memisahkan barang baik dan rusak.
  */
 public class TerimaPesananDialog extends JDialog {
     private final PesananPembelian pesanan;
@@ -29,32 +29,35 @@ public class TerimaPesananDialog extends JDialog {
         this.pesanan = pesanan;
         this.diterima = false;
 
-        setSize(760, 500);
+        setSize(880, 570);
         setLocationRelativeTo(parent);
         setLayout(new BorderLayout(10, 10));
+        getContentPane().setBackground(Tema.BG);
 
-        JPanel pnlAtas = new JPanel(new GridLayout(2, 1));
-        pnlAtas.setBorder(BorderFactory.createEmptyBorder(12, 14, 0, 14));
-        JLabel lblInfo = new JLabel("Pemasok: " + pesanan.getNamaPemasok()
-            + " | Pesanan: " + pesanan.getIdPesanan());
-        JLabel lblPetunjuk = new JLabel("Cocokkan jumlah fisik barang dengan faktur, "
-            + "lalu isi kolom Diterima.");
-        lblPetunjuk.setForeground(new Color(120, 130, 140));
+        JPanel pnlAtas = Tema.transparan();
+        pnlAtas.setLayout(new BoxLayout(pnlAtas, BoxLayout.Y_AXIS));
+        pnlAtas.setBorder(new javax.swing.border.EmptyBorder(16, 18, 6, 18));
+        JLabel lblInfo = Tema.judul("Pemasok: " + pesanan.getNamaPemasok()
+            + "  •  " + pesanan.getIdPesanan(), 15f);
+        JLabel lblPetunjuk = Tema.lembut("Cocokkan faktur dengan fisik barang. "
+            + "Barang rusak tidak menambah stok jual dan menunggu verifikasi pemilik.", 11f);
         pnlAtas.add(lblInfo);
+        pnlAtas.add(Box.createVerticalStrut(4));
         pnlAtas.add(lblPetunjuk);
         add(pnlAtas, BorderLayout.NORTH);
 
-        String[] kolom = {"Kode", "Nama Barang", "Dipesan", "Diterima", "Harga Beli", "Subtotal"};
+        String[] kolom = {"Kode", "Nama Barang", "Dipesan", "Diterima", "Rusak", "Baik",
+            "Harga Beli", "Subtotal"};
         lblTotal = new JLabel("Rp 0");
         model = new DefaultTableModel(kolom, 0) {
-            @Override public boolean isCellEditable(int r, int c) { return c == 3; }
+            @Override public boolean isCellEditable(int r, int c) { return c == 3 || c == 4; }
             @Override public Class<?> getColumnClass(int c) {
-                if (c == 2 || c == 3) return Integer.class;
-                if (c == 4 || c == 5) return Double.class;
+                if (c == 2 || c == 3 || c == 4 || c == 5) return Integer.class;
+                if (c == 6 || c == 7) return Double.class;
                 return String.class;
             }
             @Override public void setValueAt(Object value, int row, int col) {
-                if (col != 3) {
+                if (col != 3 && col != 4) {
                     super.setValueAt(value, row, col);
                     return;
                 }
@@ -66,9 +69,24 @@ public class TerimaPesananDialog extends JDialog {
                     qty = dipesan;
                 }
                 qty = Math.max(0, Math.min(qty, dipesan));
-                super.setValueAt(qty, row, col);
-                double harga = (Double) getValueAt(row, 4);
-                super.setValueAt(harga * qty, row, 5);
+                if (col == 3) {
+                    int rusak = (Integer) getValueAt(row, 4);
+                    if (rusak > qty) {
+                        rusak = qty;
+                        super.setValueAt(rusak, row, 4);
+                    }
+                    super.setValueAt(qty, row, 3);
+                    super.setValueAt(qty - rusak, row, 5);
+                } else {
+                    int diterima = (Integer) getValueAt(row, 3);
+                    if (qty > diterima) {
+                        qty = diterima;
+                    }
+                    super.setValueAt(qty, row, 4);
+                    super.setValueAt(diterima - qty, row, 5);
+                }
+                double harga = (Double) getValueAt(row, 6);
+                super.setValueAt(harga * (Integer) getValueAt(row, 3), row, 7);
                 perbaruiTotal();
             }
         };
@@ -79,39 +97,56 @@ public class TerimaPesananDialog extends JDialog {
                 d.getBarang().getNamaBarang(),
                 d.getJumlah(),
                 d.getJumlah(),
+                0,
+                d.getJumlah(),
                 d.getHargaBeli(),
                 d.getHargaBeli() * d.getJumlah()
             });
         }
 
         JTable tabel = new JTable(model);
-        tabel.setRowHeight(24);
-        tabel.getColumnModel().getColumn(1).setPreferredWidth(200);
-        add(new JScrollPane(tabel), BorderLayout.CENTER);
+        Tema.gayaTabel(tabel);
+        tabel.getColumnModel().getColumn(1).setPreferredWidth(190);
+        tabel.getColumnModel().getColumn(3).setPreferredWidth(74);
+        tabel.getColumnModel().getColumn(4).setPreferredWidth(64);
+        JScrollPane scroll = Tema.gulir(tabel);
+        scroll.setBorder(new javax.swing.border.EmptyBorder(0, 18, 0, 18));
+        add(scroll, BorderLayout.CENTER);
 
-        JPanel pnlBawah = new JPanel(new BorderLayout(10, 10));
-        pnlBawah.setBorder(BorderFactory.createEmptyBorder(0, 14, 12, 14));
+        JPanel pnlBawah = Tema.transparan(new BorderLayout(10, 10));
+        pnlBawah.setBorder(new javax.swing.border.EmptyBorder(6, 18, 14, 18));
 
-        JPanel pnlBayar = new JPanel(new GridLayout(2, 4, 8, 8));
-        pnlBayar.add(new JLabel("Pembayaran:"));
+        Tema.PanelKartu kartuBayar = Tema.kartu(new BorderLayout(10, 8));
+        kartuBayar.setBorder(new javax.swing.border.EmptyBorder(12, 14, 12, 14));
+        JPanel pnlBayar = Tema.transparan(new GridLayout(2, 4, 10, 6));
+        pnlBayar.add(Tema.lembut("Pembayaran", 11f));
         cmbMetode = new JComboBox<>(new String[]{"TUNAI", "UTANG"});
+        Tema.gayaCombo(cmbMetode);
         pnlBayar.add(cmbMetode);
-        pnlBayar.add(new JLabel("Jatuh Tempo (yyyy-mm-dd):"));
+        pnlBayar.add(Tema.lembut("Jatuh Tempo (yyyy-mm-dd)", 11f));
         txtJatuhTempo = new JTextField(LocalDate.now().plusDays(30).toString());
+        Tema.gayaField(txtJatuhTempo);
         pnlBayar.add(txtJatuhTempo);
-        pnlBayar.add(new JLabel("Total Diterima:"));
+        pnlBayar.add(Tema.lembut("Total Diterima", 11f));
+        lblTotal.setFont(Tema.font(Font.BOLD, 17f));
+        lblTotal.setForeground(Tema.NAVY);
         pnlBayar.add(lblTotal);
-        pnlBayar.add(new JLabel());
+        pnlBayar.add(new JLabel(""));
+        pnlBayar.add(new JLabel(""));
+        kartuBayar.add(pnlBayar, BorderLayout.CENTER);
+
+        JLabel catatan = Tema.lembut("Barang rusak dicatat sebagai penerimaan bermasalah. "
+            + "Pemilik memverifikasi sebelum dikembalikan ke pemasok.", 10.5f);
+        kartuBayar.add(catatan, BorderLayout.NORTH);
+        pnlBawah.add(kartuBayar, BorderLayout.CENTER);
 
         cmbMetode.addActionListener(e ->
             txtJatuhTempo.setEnabled("UTANG".equals(cmbMetode.getSelectedItem())));
 
-        pnlBawah.add(pnlBayar, BorderLayout.CENTER);
-
-        JPanel pnlTombol = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        JButton btnBatal = new JButton("Batal");
+        JPanel pnlTombol = Tema.transparan(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        JButton btnBatal = Tema.tombolGaris("Batal");
         btnBatal.addActionListener(e -> dispose());
-        JButton btnTerima = new JButton("Terima Barang");
+        JButton btnTerima = Tema.tombolUtama("Terima Barang");
         btnTerima.addActionListener(e -> terima());
         pnlTombol.add(btnBatal);
         pnlTombol.add(btnTerima);
@@ -124,7 +159,7 @@ public class TerimaPesananDialog extends JDialog {
     private void perbaruiTotal() {
         double total = 0;
         for (int i = 0; i < model.getRowCount(); i++) {
-            total += (Double) model.getValueAt(i, 5);
+            total += (Double) model.getValueAt(i, 7);
         }
         lblTotal.setText("Rp " + Struk.formatRupiah(total));
     }
@@ -132,10 +167,13 @@ public class TerimaPesananDialog extends JDialog {
     private void terima() {
         if ("UTANG".equals(cmbMetode.getSelectedItem())) {
             try {
-                LocalDate.parse(txtJatuhTempo.getText().trim());
+                LocalDate tempo = LocalDate.parse(txtJatuhTempo.getText().trim());
+                if (tempo.isBefore(LocalDate.now())) {
+                    throw new DateTimeParseException("tanggal lampau", txtJatuhTempo.getText(), 0);
+                }
             } catch (DateTimeParseException ex) {
                 JOptionPane.showMessageDialog(this,
-                    "Format jatuh tempo harus yyyy-mm-dd, contoh 2026-12-31",
+                    "Format jatuh tempo harus yyyy-mm-dd dan tidak sebelum hari ini, contoh 2026-12-31",
                     "Format Tanggal Salah", JOptionPane.ERROR_MESSAGE);
                 return;
             }
@@ -162,6 +200,14 @@ public class TerimaPesananDialog extends JDialog {
         Map<String, Integer> hasil = new LinkedHashMap<>();
         for (int i = 0; i < model.getRowCount(); i++) {
             hasil.put((String) model.getValueAt(i, 0), (Integer) model.getValueAt(i, 3));
+        }
+        return hasil;
+    }
+
+    public Map<String, Integer> getJumlahRusak() {
+        Map<String, Integer> hasil = new LinkedHashMap<>();
+        for (int i = 0; i < model.getRowCount(); i++) {
+            hasil.put((String) model.getValueAt(i, 0), (Integer) model.getValueAt(i, 4));
         }
         return hasil;
     }

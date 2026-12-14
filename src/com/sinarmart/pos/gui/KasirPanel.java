@@ -1,7 +1,17 @@
 package com.sinarmart.pos.gui;
 
-import com.sinarmart.pos.model.*;
-import com.sinarmart.pos.service.*;
+import com.sinarmart.pos.model.Barang;
+import com.sinarmart.pos.model.DetailTransaksi;
+import com.sinarmart.pos.model.Pembayaran;
+import com.sinarmart.pos.model.PembayaranNonTunai;
+import com.sinarmart.pos.model.PembayaranTunai;
+import com.sinarmart.pos.model.Shift;
+import com.sinarmart.pos.model.Transaksi;
+import com.sinarmart.pos.service.AntreanKirim;
+import com.sinarmart.pos.service.DatabaseLokal;
+import com.sinarmart.pos.service.PenomoranTransaksi;
+import com.sinarmart.pos.service.SinkronisasiService;
+import com.sinarmart.pos.service.Struk;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -12,6 +22,10 @@ import java.io.File;
 import java.util.List;
 import java.util.function.Consumer;
 
+/**
+ * Layar kasir (P3/P4): pemindaian barcode, pencarian nama barang, keranjang,
+ * perhitungan diskon otomatis, pembayaran tunai/non-tunai, dan struk.
+ */
 public class KasirPanel extends JPanel {
     private final List<Barang> daftarBarang;
     private final List<Transaksi> daftarTransaksiLokal;
@@ -26,6 +40,7 @@ public class KasirPanel extends JPanel {
     private Transaksi transaksiAktif;
 
     private JTextField txtCari;
+    private JTextField txtBarcode;
     private JTable tabelKatalog;
     private DefaultTableModel modelKatalog;
 
@@ -33,6 +48,7 @@ public class KasirPanel extends JPanel {
     private DefaultTableModel modelKeranjang;
 
     private JLabel lblNoTrx;
+    private JLabel lblShiftStatus;
     private JLabel lblSubtotal;
     private JLabel lblDiskon;
     private JLabel lblTotalAkhir;
@@ -55,17 +71,28 @@ public class KasirPanel extends JPanel {
         this.folderStruk = folderStruk;
         this.onTransaksiSelesai = onTransaksiSelesai;
 
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        setLayout(new GridBagLayout());
+        setBackground(Tema.BG);
 
-        JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buatPanelKatalog(), buatPanelKeranjangDanBayar());
-        splitPane.setResizeWeight(0.45);
-        add(splitPane, BorderLayout.CENTER);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.weightx = 0.56;
+        gbc.weighty = 1;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.insets = new Insets(0, 0, 0, 14);
+        add(buatPanelKatalog(), gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 0.44;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        add(buatPanelKeranjangDanBayar(), gbc);
     }
 
     public void setShiftAktif(Shift shift) {
         this.shiftAktif = shift;
         mulaiTransaksiBaru();
+        perbaruiStatusShift();
     }
 
     /** Dipanggil setelah admin gudang mengubah data barang. */
@@ -76,10 +103,34 @@ public class KasirPanel extends JPanel {
         perbaruiRingkasan();
     }
 
+    private void perbaruiStatusShift() {
+        if (lblShiftStatus == null) {
+            return;
+        }
+        if (shiftAktif != null && shiftAktif.isAktif()) {
+            lblShiftStatus.setText("Shift " + shiftAktif.getNomorShift() + " • "
+                + shiftAktif.getNamaKasir() + " • Kas laci Rp "
+                + Struk.formatRupiah(shiftAktif.getModalAwal()));
+            lblShiftStatus.setForeground(Tema.TEKS);
+        } else {
+            lblShiftStatus.setText("Shift belum dibuka. Buka shift dari header.");
+            lblShiftStatus.setForeground(Tema.MERAH);
+        }
+        if (btnBayar != null) {
+            btnBayar.setEnabled(shiftAktif != null && shiftAktif.isAktif());
+        }
+    }
+
     private void mulaiTransaksiBaru() {
         if (shiftAktif == null || !shiftAktif.isAktif()) {
             transaksiAktif = null;
-            if (lblNoTrx != null) lblNoTrx.setText("Shift Belum Dibuka");
+            if (lblNoTrx != null) {
+                lblNoTrx.setText("Shift Belum Dibuka");
+            }
+            if (modelKeranjang != null) {
+                modelKeranjang.setRowCount(0);
+            }
+            perbaruiRingkasan();
             return;
         }
 
@@ -87,135 +138,193 @@ public class KasirPanel extends JPanel {
             daftarTransaksiLokal, java.time.LocalDate.now());
         transaksiAktif = new Transaksi(noTrx, shiftAktif.getNamaKasir());
 
-        if (lblNoTrx != null) lblNoTrx.setText("No Transaksi: " + noTrx);
-        if (modelKeranjang != null) modelKeranjang.setRowCount(0);
-        if (txtNominalBayar != null) txtNominalBayar.setText("");
+        if (lblNoTrx != null) {
+            lblNoTrx.setText("No. " + noTrx);
+        }
+        if (modelKeranjang != null) {
+            modelKeranjang.setRowCount(0);
+        }
+        if (txtNominalBayar != null) {
+            txtNominalBayar.setText("");
+        }
         perbaruiRingkasan();
     }
 
     private JPanel buatPanelKatalog() {
-        JPanel pnl = new JPanel(new BorderLayout(8, 8));
-        pnl.setBorder(BorderFactory.createTitledBorder("Katalog Barang"));
+        Tema.PanelKartu pnl = Tema.kartu(new BorderLayout(0, 10));
+        pnl.setBorder(new javax.swing.border.EmptyBorder(18, 20, 16, 20));
 
-        JPanel pnlCari = new JPanel(new BorderLayout(5, 0));
-        pnlCari.add(new JLabel("Cari: "), BorderLayout.WEST);
+        JPanel kepala = Tema.transparan();
+        kepala.setLayout(new BoxLayout(kepala, BoxLayout.Y_AXIS));
+        kepala.add(Tema.judul("Katalog Barang", 15f));
+        kepala.add(Box.createVerticalStrut(3));
+        kepala.add(Tema.lembut("Scan barcode atau cari nama barang, lalu tambahkan ke keranjang.", 10.5f));
+        kepala.add(Box.createVerticalStrut(10));
+
+        JPanel isiAtas = Tema.transparan();
+        isiAtas.setLayout(new BoxLayout(isiAtas, BoxLayout.Y_AXIS));
+
+        JPanel barisScan = Tema.transparan(new BorderLayout(7, 0));
+        txtBarcode = new JTextField();
+        Tema.gayaField(txtBarcode);
+        txtBarcode.setToolTipText("Arahkan scanner atau ketik barcode lalu tekan Enter");
+        JLabel lblScan = Tema.lembut("Barcode", 10f);
+        lblScan.setFont(Tema.font(Font.BOLD, 10f));
+        JPanel wadahScan = Tema.transparan();
+        wadahScan.setLayout(new BoxLayout(wadahScan, BoxLayout.Y_AXIS));
+        wadahScan.add(lblScan);
+        wadahScan.add(Box.createVerticalStrut(3));
+        wadahScan.add(txtBarcode);
+        barisScan.add(wadahScan, BorderLayout.CENTER);
+        JButton btnScan = Tema.tombolLembut("Tambah");
+        btnScan.addActionListener(e -> prosesBarcode());
+        barisScan.add(btnScan, BorderLayout.EAST);
+        isiAtas.add(barisScan);
+        isiAtas.add(Box.createVerticalStrut(8));
+
+        JPanel barisCari = Tema.transparan(new BorderLayout(7, 0));
         txtCari = new JTextField();
+        Tema.gayaField(txtCari);
+        txtCari.setToolTipText("Cari nama atau barcode barang");
+        JLabel lblCari = Tema.lembut("Cari Barang (nama/barcode)", 10f);
+        lblCari.setFont(Tema.font(Font.BOLD, 10f));
+        JPanel wadahCari = Tema.transparan();
+        wadahCari.setLayout(new BoxLayout(wadahCari, BoxLayout.Y_AXIS));
+        wadahCari.add(lblCari);
+        wadahCari.add(Box.createVerticalStrut(3));
+        wadahCari.add(txtCari);
         txtCari.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { filterKatalog(); }
             @Override public void removeUpdate(DocumentEvent e) { filterKatalog(); }
             @Override public void changedUpdate(DocumentEvent e) { filterKatalog(); }
         });
-        pnlCari.add(txtCari, BorderLayout.CENTER);
-        pnl.add(pnlCari, BorderLayout.NORTH);
+        barisCari.add(wadahCari, BorderLayout.CENTER);
+        isiAtas.add(barisCari);
+        kepala.add(isiAtas);
+        pnl.add(kepala, BorderLayout.NORTH);
 
-        String[] cols = {"Kode", "Nama Barang", "Harga", "Stok", "Satuan"};
+        String[] cols = {"Barcode", "Nama Barang", "Harga", "Stok", "Satuan"};
         modelKatalog = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         tabelKatalog = new JTable(modelKatalog);
-        tabelKatalog.setRowHeight(24);
+        Tema.gayaTabel(tabelKatalog);
         tabelKatalog.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-
-        JScrollPane scroll = new JScrollPane(tabelKatalog);
-        pnl.add(scroll, BorderLayout.CENTER);
-
-        JPanel pnlBawah = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JLabel lblQty = new JLabel("Jumlah: ");
-        JSpinner spinQty = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
-        JButton btnTambah = new JButton("Tambah ke Keranjang");
-        btnTambah.addActionListener(e -> {
-            int row = tabelKatalog.getSelectedRow();
-            if (row == -1) {
-                JOptionPane.showMessageDialog(this, "Pilih barang terlebih dahulu", "Peringatan", JOptionPane.WARNING_MESSAGE);
-                return;
+        tabelKatalog.getColumnModel().getColumn(1).setPreferredWidth(190);
+        tabelKatalog.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && tabelKatalog.getSelectedRow() != -1) {
+                    tambahBarisKatalog(1);
+                }
             }
-            int modelRow = tabelKatalog.convertRowIndexToModel(row);
-            String kode = (String) modelKatalog.getValueAt(modelRow, 0);
-            int qty = (Integer) spinQty.getValue();
-            tambahKeKeranjang(kode, qty);
         });
 
-        pnlBawah.add(lblQty);
-        pnlBawah.add(spinQty);
-        pnlBawah.add(btnTambah);
-        pnl.add(pnlBawah, BorderLayout.SOUTH);
+        JPanel tengah = Tema.transparan(new BorderLayout(0, 8));
+        tengah.add(Tema.gulir(tabelKatalog), BorderLayout.CENTER);
+        pnl.add(tengah, BorderLayout.CENTER);
 
+        JPanel bawah = Tema.transparan(new BorderLayout(8, 6));
+        JLabel info = Tema.lembut("Enter pada barcode menambah 1 item. "
+            + "Klik dua kali baris untuk menambah.", 10f);
+        bawah.add(info, BorderLayout.NORTH);
+
+        JPanel aksi = Tema.transparan(new FlowLayout(FlowLayout.RIGHT, 7, 0));
+        JLabel lblQty = Tema.lembut("Jumlah:", 11.5f);
+        JSpinner spinQty = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
+        spinQty.setFont(Tema.font(13f));
+        spinQty.setPreferredSize(new Dimension(64, 34));
+        JButton btnTambah = Tema.tombolUtama("Tambah ke Keranjang");
+        btnTambah.addActionListener(e -> tambahBarisKatalog((Integer) spinQty.getValue()));
+        aksi.add(lblQty);
+        aksi.add(spinQty);
+        aksi.add(btnTambah);
+        bawah.add(aksi, BorderLayout.SOUTH);
+        pnl.add(bawah, BorderLayout.SOUTH);
+
+        txtBarcode.addActionListener(e -> prosesBarcode());
         filterKatalog();
         return pnl;
     }
 
     private JPanel buatPanelKeranjangDanBayar() {
-        JPanel pnl = new JPanel(new BorderLayout(8, 8));
-        pnl.setBorder(BorderFactory.createTitledBorder("Keranjang Belanja"));
+        Tema.PanelKartu pnl = Tema.kartu(new BorderLayout(0, 10));
+        pnl.setBorder(new javax.swing.border.EmptyBorder(18, 20, 16, 20));
 
-        JPanel pnlTop = new JPanel(new BorderLayout());
-        lblNoTrx = new JLabel("No Transaksi: -");
-        pnlTop.add(lblNoTrx, BorderLayout.WEST);
+        JPanel kepala = Tema.transparan(new BorderLayout());
+        JPanel teks = Tema.transparan();
+        teks.setLayout(new BoxLayout(teks, BoxLayout.Y_AXIS));
+        teks.add(Tema.judul("Keranjang Belanja", 15f));
+        lblNoTrx = Tema.lembut("No. -", 10.5f);
+        teks.add(Box.createVerticalStrut(3));
+        teks.add(lblNoTrx);
+        kepala.add(teks, BorderLayout.WEST);
 
-        JButton btnBatalSemua = new JButton("Kosongkan");
-        btnBatalSemua.addActionListener(e -> {
+        JButton btnKosongkan = Tema.tombolGaris("Kosongkan");
+        btnKosongkan.addActionListener(e -> {
             if (transaksiAktif != null && !transaksiAktif.isLunas()) {
                 mulaiTransaksiBaru();
             }
         });
-        pnlTop.add(btnBatalSemua, BorderLayout.EAST);
-        pnl.add(pnlTop, BorderLayout.NORTH);
+        kepala.add(btnKosongkan, BorderLayout.EAST);
+        pnl.add(kepala, BorderLayout.NORTH);
 
-        String[] cols = {"Kode", "Nama Barang", "Qty", "Harga", "Subtotal"};
+        lblShiftStatus = Tema.lembut("Shift belum dibuka.", 10.5f);
+        lblShiftStatus.setBorder(new javax.swing.border.EmptyBorder(0, 0, 4, 0));
+
+        String[] cols = {"Barcode", "Nama Barang", "Qty", "Harga", "Subtotal"};
         modelKeranjang = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         tabelKeranjang = new JTable(modelKeranjang);
-        tabelKeranjang.setRowHeight(24);
+        Tema.gayaTabel(tabelKeranjang);
+        tabelKeranjang.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tabelKeranjang.getColumnModel().getColumn(1).setPreferredWidth(150);
 
-        JPanel pnlTabelKeranjang = new JPanel(new BorderLayout());
-        pnlTabelKeranjang.add(new JScrollPane(tabelKeranjang), BorderLayout.CENTER);
+        JPanel tengah = Tema.transparan(new BorderLayout(0, 8));
+        tengah.add(lblShiftStatus, BorderLayout.NORTH);
+        tengah.add(Tema.gulir(tabelKeranjang), BorderLayout.CENTER);
 
-        JPanel pnlAksiKeranjang = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 5));
-        JButton btnUbahQty = new JButton("Ubah Qty");
+        JPanel aksiKeranjang = Tema.transparan(new FlowLayout(FlowLayout.LEFT, 7, 4));
+        JButton btnUbahQty = Tema.tombolGaris("Ubah Qty");
         btnUbahQty.addActionListener(e -> ubahJumlahItemTerpilih());
-
-        JButton btnHapusItem = new JButton("Hapus");
+        JButton btnHapusItem = Tema.tombolGaris("Hapus Item");
         btnHapusItem.addActionListener(e -> hapusItemTerpilih());
+        aksiKeranjang.add(btnUbahQty);
+        aksiKeranjang.add(btnHapusItem);
+        tengah.add(aksiKeranjang, BorderLayout.SOUTH);
+        pnl.add(tengah, BorderLayout.CENTER);
 
-        pnlAksiKeranjang.add(btnUbahQty);
-        pnlAksiKeranjang.add(btnHapusItem);
-        pnlTabelKeranjang.add(pnlAksiKeranjang, BorderLayout.SOUTH);
+        JPanel bawah = Tema.transparan();
+        bawah.setLayout(new BoxLayout(bawah, BoxLayout.Y_AXIS));
 
-        pnl.add(pnlTabelKeranjang, BorderLayout.CENTER);
+        Tema.PanelKartu kartuRingkasan = Tema.kartu(new GridLayout(3, 2, 8, 3));
+        kartuRingkasan.setWarnaKartu(new Color(248, 251, 255));
+        kartuRingkasan.setBorder(new javax.swing.border.EmptyBorder(11, 14, 11, 14));
+        kartuRingkasan.add(Tema.lembut("Subtotal", 11.5f));
+        lblSubtotal = Tema.teks("Rp 0", 12.5f);
+        lblSubtotal.setHorizontalAlignment(SwingConstants.RIGHT);
+        kartuRingkasan.add(lblSubtotal);
+        kartuRingkasan.add(Tema.lembut("Diskon 5% (belanja > Rp 100.000)", 11.5f));
+        lblDiskon = Tema.teks("Rp 0", 12.5f);
+        lblDiskon.setHorizontalAlignment(SwingConstants.RIGHT);
+        kartuRingkasan.add(lblDiskon);
+        JLabel lblTotalLabel = Tema.judul("TOTAL", 12f);
+        kartuRingkasan.add(lblTotalLabel);
+        lblTotalAkhir = new JLabel("Rp 0");
+        lblTotalAkhir.setFont(Tema.font(Font.BOLD, 19f));
+        lblTotalAkhir.setForeground(Tema.NAVY);
+        lblTotalAkhir.setHorizontalAlignment(SwingConstants.RIGHT);
+        kartuRingkasan.add(lblTotalAkhir);
+        bawah.add(kartuRingkasan);
+        bawah.add(Box.createVerticalStrut(10));
 
-        JPanel pnlBottom = new JPanel();
-        pnlBottom.setLayout(new BoxLayout(pnlBottom, BoxLayout.Y_AXIS));
+        Tema.PanelKartu kartuBayar = Tema.kartu(new BorderLayout(0, 8));
+        kartuBayar.setBorder(new javax.swing.border.EmptyBorder(12, 14, 12, 14));
 
-        JPanel pnlRingkasan = new JPanel(new GridLayout(3, 2, 8, 4));
-        pnlRingkasan.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createTitledBorder("Ringkasan"),
-            BorderFactory.createEmptyBorder(6, 10, 6, 10)
-        ));
-
-        pnlRingkasan.add(new JLabel("Subtotal:"));
-        lblSubtotal = new JLabel("Rp 0", SwingConstants.RIGHT);
-        pnlRingkasan.add(lblSubtotal);
-
-        pnlRingkasan.add(new JLabel("Diskon 5%:"));
-        lblDiskon = new JLabel("Rp 0", SwingConstants.RIGHT);
-        pnlRingkasan.add(lblDiskon);
-
-        pnlRingkasan.add(new JLabel("TOTAL:"));
-        lblTotalAkhir = new JLabel("Rp 0", SwingConstants.RIGHT);
-        pnlRingkasan.add(lblTotalAkhir);
-
-        pnlBottom.add(pnlRingkasan);
-        pnlBottom.add(Box.createVerticalStrut(8));
-
-        JPanel pnlBayar = new JPanel(new GridLayout(4, 2, 8, 8));
-        pnlBayar.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createTitledBorder("Pembayaran"),
-            BorderFactory.createEmptyBorder(6, 10, 6, 10)
-        ));
-
-        pnlBayar.add(new JLabel("Metode:"));
+        JPanel formBayar = Tema.transparan(new GridLayout(3, 2, 8, 8));
+        formBayar.add(Tema.lembut("Metode", 11.5f));
         cmbMetode = new JComboBox<>(new String[]{"Tunai", "QRIS", "Transfer Bank"});
+        Tema.gayaCombo(cmbMetode);
         cmbMetode.addActionListener(e -> {
             String m = (String) cmbMetode.getSelectedItem();
             if ("Tunai".equals(m)) {
@@ -228,60 +337,135 @@ public class KasirPanel extends JPanel {
             }
             hitungKembalian();
         });
-        pnlBayar.add(cmbMetode);
+        formBayar.add(cmbMetode);
 
-        pnlBayar.add(new JLabel("Nominal Bayar:"));
+        formBayar.add(Tema.lembut("Nominal Bayar (Rp)", 11.5f));
         txtNominalBayar = new JTextField();
+        Tema.gayaField(txtNominalBayar);
         txtNominalBayar.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { hitungKembalian(); }
             @Override public void removeUpdate(DocumentEvent e) { hitungKembalian(); }
             @Override public void changedUpdate(DocumentEvent e) { hitungKembalian(); }
         });
-        pnlBayar.add(txtNominalBayar);
+        formBayar.add(txtNominalBayar);
 
-        pnlBayar.add(new JLabel("Kembalian:"));
-        lblKembalian = new JLabel("Rp 0", SwingConstants.RIGHT);
-        pnlBayar.add(lblKembalian);
+        formBayar.add(Tema.lembut("Kembalian", 11.5f));
+        lblKembalian = new JLabel("Rp 0");
+        lblKembalian.setFont(Tema.font(Font.BOLD, 13.5f));
+        lblKembalian.setHorizontalAlignment(SwingConstants.RIGHT);
+        formBayar.add(lblKembalian);
+        kartuBayar.add(formBayar, BorderLayout.NORTH);
 
-        btnBayar = new JButton("Bayar & Cetak Struk");
+        JPanel uangCepat = Tema.transparan(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JButton btnPas = Tema.tombolGaris("Uang Pas");
+        btnPas.addActionListener(e -> isiNominal(totalSaatIni()));
+        JButton btn50 = Tema.tombolGaris("Rp 50.000");
+        btn50.addActionListener(e -> isiNominal(50_000));
+        JButton btn100 = Tema.tombolGaris("Rp 100.000");
+        btn100.addActionListener(e -> isiNominal(100_000));
+        uangCepat.add(btnPas);
+        uangCepat.add(btn50);
+        uangCepat.add(btn100);
+        kartuBayar.add(uangCepat, BorderLayout.CENTER);
+
+        btnBayar = Tema.tombolUtama("Bayar & Cetak Struk");
+        btnBayar.setFont(Tema.font(Font.BOLD, 13f));
         btnBayar.addActionListener(e -> prosesBayar());
-        pnlBayar.add(new JLabel());
-        pnlBayar.add(btnBayar);
+        kartuBayar.add(btnBayar, BorderLayout.SOUTH);
 
-        pnlBottom.add(pnlBayar);
-        pnl.add(pnlBottom, BorderLayout.SOUTH);
-
+        bawah.add(kartuBayar);
+        pnl.add(bawah, BorderLayout.SOUTH);
         return pnl;
+    }
+
+    private double totalSaatIni() {
+        return transaksiAktif != null ? transaksiAktif.getTotalAkhir() : 0;
+    }
+
+    private void isiNominal(double nominal) {
+        txtNominalBayar.setEnabled(true);
+        txtNominalBayar.setText(String.valueOf((long) nominal));
+    }
+
+    private void prosesBarcode() {
+        if (txtBarcode == null) {
+            return;
+        }
+        String kode = txtBarcode.getText().trim();
+        if (kode.isEmpty()) {
+            return;
+        }
+        if (shiftAktif == null || !shiftAktif.isAktif()) {
+            JOptionPane.showMessageDialog(this, "Shift kasir belum dibuka",
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
+            txtBarcode.selectAll();
+            return;
+        }
+        Barang target = null;
+        for (Barang b : daftarBarang) {
+            if (b.isAktif() && b.getKodeBarang().equalsIgnoreCase(kode)) {
+                target = b;
+                break;
+            }
+        }
+        if (target == null) {
+            Toolkit.getDefaultToolkit().beep();
+            JOptionPane.showMessageDialog(this,
+                "Barcode \"" + kode + "\" tidak ditemukan pada katalog.",
+                "Barang Tidak Ditemukan", JOptionPane.WARNING_MESSAGE);
+            txtBarcode.selectAll();
+            txtBarcode.requestFocusInWindow();
+            return;
+        }
+        tambahKeKeranjang(target.getKodeBarang(), 1);
+        txtBarcode.setText("");
+        txtBarcode.requestFocusInWindow();
+    }
+
+    private void tambahBarisKatalog(int qty) {
+        int row = tabelKatalog.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Pilih barang terlebih dahulu",
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int modelRow = tabelKatalog.convertRowIndexToModel(row);
+        String kode = (String) modelKatalog.getValueAt(modelRow, 0);
+        tambahKeKeranjang(kode, qty);
     }
 
     private void filterKatalog() {
         String keyword = txtCari != null ? txtCari.getText().trim().toLowerCase() : "";
         modelKatalog.setRowCount(0);
         for (Barang b : daftarBarang) {
-            if (!b.isAktif()) continue;
-            boolean match = keyword.isEmpty() ||
-                            b.getNamaBarang().toLowerCase().contains(keyword) ||
-                            b.getKodeBarang().toLowerCase().contains(keyword) ||
-                            b.getKategori().toLowerCase().contains(keyword);
-            if (match) {
-                String stokLabel = String.valueOf(b.getStok());
-                if (b.isStokMenipis()) {
-                    stokLabel += " (Stok Menipis)";
-                }
-                modelKatalog.addRow(new Object[]{
-                    b.getKodeBarang(),
-                    b.getNamaBarang(),
-                    "Rp " + Struk.formatRupiah(b.getHargaJual()),
-                    stokLabel,
-                    b.getSatuan()
-                });
+            if (!b.isAktif()) {
+                continue;
             }
+            boolean match = keyword.isEmpty()
+                || b.getNamaBarang().toLowerCase().contains(keyword)
+                || b.getKodeBarang().toLowerCase().contains(keyword)
+                || (b.getKategori() != null && b.getKategori().toLowerCase().contains(keyword));
+            if (!match) {
+                continue;
+            }
+            String stokLabel = String.valueOf(b.getStok());
+            if (b.isStokMenipis()) {
+                stokLabel += " (Menipis)";
+            }
+            modelKatalog.addRow(new Object[]{
+                b.getKodeBarang(),
+                b.getNamaBarang(),
+                "Rp " + Struk.formatRupiah(b.getHargaJual()),
+                stokLabel,
+                b.getSatuan()
+            });
         }
     }
 
     private void tambahKeKeranjang(String kodeBarang, int qty) {
-        if (shiftAktif == null || !shiftAktif.isAktif()) {
-            JOptionPane.showMessageDialog(this, "Shift kasir belum dibuka", "Peringatan", JOptionPane.WARNING_MESSAGE);
+        if (shiftAktif == null || !shiftAktif.isAktif() || transaksiAktif == null) {
+            JOptionPane.showMessageDialog(this, "Shift kasir belum dibuka",
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -292,44 +476,54 @@ public class KasirPanel extends JPanel {
                 break;
             }
         }
-        if (target == null) return;
+        if (target == null) {
+            return;
+        }
 
         try {
             transaksiAktif.tambahBarang(target, qty);
             perbaruiTabelKeranjang();
             perbaruiRingkasan();
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Peringatan", JOptionPane.ERROR_MESSAGE);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                "Jumlah Ditolak", JOptionPane.ERROR_MESSAGE);
         }
     }
 
     private void ubahJumlahItemTerpilih() {
         int row = tabelKeranjang.getSelectedRow();
         if (row == -1) {
-            JOptionPane.showMessageDialog(this, "Pilih item terlebih dahulu", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Pilih item terlebih dahulu",
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        String kode = (String) modelKeranjang.getValueAt(row, 0);
-        String input = JOptionPane.showInputDialog(this, "Jumlah baru:", modelKeranjang.getValueAt(row, 2));
-        if (input != null) {
-            try {
-                int baru = Integer.parseInt(input.trim());
-                transaksiAktif.ubahJumlahBarang(kode, baru);
-                perbaruiTabelKeranjang();
-                perbaruiRingkasan();
-            } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            }
+        int modelRow = tabelKeranjang.convertRowIndexToModel(row);
+        String kode = (String) modelKeranjang.getValueAt(modelRow, 0);
+        String input = JOptionPane.showInputDialog(this, "Jumlah baru:",
+            modelKeranjang.getValueAt(modelRow, 2));
+        if (input == null) {
+            return;
+        }
+        try {
+            int baru = Integer.parseInt(input.trim());
+            transaksiAktif.ubahJumlahBarang(kode, baru);
+            perbaruiTabelKeranjang();
+            perbaruiRingkasan();
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                "Perubahan Ditolak", JOptionPane.ERROR_MESSAGE);
         }
     }
 
     private void hapusItemTerpilih() {
         int row = tabelKeranjang.getSelectedRow();
         if (row == -1) {
-            JOptionPane.showMessageDialog(this, "Pilih item terlebih dahulu", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Pilih item terlebih dahulu",
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        String kode = (String) modelKeranjang.getValueAt(row, 0);
+        int modelRow = tabelKeranjang.convertRowIndexToModel(row);
+        String kode = (String) modelKeranjang.getValueAt(modelRow, 0);
         transaksiAktif.hapusBarang(kode);
         perbaruiTabelKeranjang();
         perbaruiRingkasan();
@@ -337,7 +531,9 @@ public class KasirPanel extends JPanel {
 
     private void perbaruiTabelKeranjang() {
         modelKeranjang.setRowCount(0);
-        if (transaksiAktif == null) return;
+        if (transaksiAktif == null) {
+            return;
+        }
         for (DetailTransaksi d : transaksiAktif.getDaftarDetail()) {
             modelKeranjang.addRow(new Object[]{
                 d.getBarang().getKodeBarang(),
@@ -354,24 +550,35 @@ public class KasirPanel extends JPanel {
             lblSubtotal.setText("Rp 0");
             lblDiskon.setText("Rp 0");
             lblTotalAkhir.setText("Rp 0");
+            if (btnBayar != null) {
+                btnBayar.setEnabled(false);
+            }
             return;
         }
 
         lblSubtotal.setText("Rp " + Struk.formatRupiah(transaksiAktif.getSubtotal()));
         if (transaksiAktif.getDiskon() > 0) {
             lblDiskon.setText("-Rp " + Struk.formatRupiah(transaksiAktif.getDiskon()));
+            lblDiskon.setForeground(Tema.TEKS);
         } else {
             lblDiskon.setText("Rp 0");
+            lblDiskon.setForeground(Tema.TEKS);
         }
         lblTotalAkhir.setText("Rp " + Struk.formatRupiah(transaksiAktif.getTotalAkhir()));
+        if (btnBayar != null) {
+            btnBayar.setEnabled(shiftAktif != null && shiftAktif.isAktif());
+        }
         hitungKembalian();
     }
 
     private void hitungKembalian() {
-        if (transaksiAktif == null) return;
+        if (transaksiAktif == null || cmbMetode == null || txtNominalBayar == null) {
+            return;
+        }
         String m = (String) cmbMetode.getSelectedItem();
         if (!"Tunai".equals(m)) {
             lblKembalian.setText("Rp 0");
+            lblKembalian.setForeground(Tema.TEKS);
             return;
         }
 
@@ -380,21 +587,26 @@ public class KasirPanel extends JPanel {
             double kembalian = bayar - transaksiAktif.getTotalAkhir();
             if (kembalian >= 0) {
                 lblKembalian.setText("Rp " + Struk.formatRupiah(kembalian));
+                lblKembalian.setForeground(Tema.TEKS);
             } else {
-                lblKembalian.setText("Kurang: Rp " + Struk.formatRupiah(Math.abs(kembalian)));
+                lblKembalian.setText("Kurang Rp " + Struk.formatRupiah(Math.abs(kembalian)));
+                lblKembalian.setForeground(Tema.MERAH);
             }
         } catch (NumberFormatException e) {
             lblKembalian.setText("-");
+            lblKembalian.setForeground(Tema.TEKS_LEMBUT);
         }
     }
 
     private void prosesBayar() {
         if (shiftAktif == null || !shiftAktif.isAktif()) {
-            JOptionPane.showMessageDialog(this, "Shift kasir belum dibuka", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Shift kasir belum dibuka",
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (transaksiAktif == null || transaksiAktif.getDaftarDetail().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Keranjang belanja kosong", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Keranjang belanja kosong",
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -402,22 +614,25 @@ public class KasirPanel extends JPanel {
         Pembayaran pembayaran;
 
         if ("Tunai".equals(metode)) {
+            double nominal;
             try {
-                double nominal = Double.parseDouble(txtNominalBayar.getText().trim());
-                pembayaran = new PembayaranTunai(transaksiAktif.getTotalAkhir(), nominal);
-                if (!pembayaran.validasi()) {
-                    JOptionPane.showMessageDialog(this, 
-                        "Uang tunai (Rp " + Struk.formatRupiah(nominal) + 
-                        ") kurang dari total (Rp " + Struk.formatRupiah(transaksiAktif.getTotalAkhir()) + ")", 
-                        "Pembayaran Kurang", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
+                nominal = Double.parseDouble(txtNominalBayar.getText().trim());
             } catch (NumberFormatException e) {
-                JOptionPane.showMessageDialog(this, "Masukkan nominal tunai yang valid", "Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Masukkan nominal tunai yang valid",
+                    "Nominal Salah", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            pembayaran = new PembayaranTunai(transaksiAktif.getTotalAkhir(), nominal);
+            if (!pembayaran.validasi()) {
+                JOptionPane.showMessageDialog(this,
+                    "Uang tunai (Rp " + Struk.formatRupiah(nominal) + ") kurang dari total "
+                    + "(Rp " + Struk.formatRupiah(transaksiAktif.getTotalAkhir()) + ").",
+                    "Pembayaran Kurang", JOptionPane.ERROR_MESSAGE);
                 return;
             }
         } else {
-            pembayaran = new PembayaranNonTunai(metode, transaksiAktif.getTotalAkhir(), "REF-" + System.currentTimeMillis());
+            pembayaran = new PembayaranNonTunai(metode, transaksiAktif.getTotalAkhir(),
+                "REF-" + System.currentTimeMillis());
         }
 
         try {
@@ -426,8 +641,12 @@ public class KasirPanel extends JPanel {
             daftarTransaksiLokal.add(transaksiAktif);
             shiftAktif.catatTransaksi(transaksiAktif);
 
-            if (fileBarang != null) DatabaseLokal.simpanBarang(daftarBarang);
-            if (fileTransaksi != null) DatabaseLokal.simpanTransaksi(daftarTransaksiLokal);
+            if (fileBarang != null) {
+                DatabaseLokal.simpanBarang(daftarBarang);
+            }
+            if (fileTransaksi != null) {
+                DatabaseLokal.simpanTransaksi(daftarTransaksiLokal);
+            }
 
             Struk.cetakKeFile(transaksiAktif, folderStruk);
             syncService.sinkronisasiSekarang();
@@ -444,7 +663,9 @@ public class KasirPanel extends JPanel {
             mulaiTransaksiBaru();
 
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Gagal memproses transaksi: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this,
+                "Gagal memproses transaksi: " + ex.getMessage(),
+                "Transaksi Gagal", JOptionPane.ERROR_MESSAGE);
         }
     }
 }

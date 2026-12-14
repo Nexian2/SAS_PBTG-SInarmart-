@@ -86,7 +86,10 @@ public class DatabaseLokal {
                 "lunas TINYINT, " +
                 "status_kirim VARCHAR(32), " +
                 "metode VARCHAR(32), " +
-                "jumlah_bayar DOUBLE" +
+                "jumlah_bayar DOUBLE, " +
+                "diduga_duplikat TINYINT NOT NULL DEFAULT 0, " +
+                "alasan_duplikat VARCHAR(255) NULL, " +
+                "jejak_duplikat TEXT NULL" +
                 ") ENGINE=InnoDB");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS detail_transaksi (" +
                 "id INT AUTO_INCREMENT PRIMARY KEY, " +
@@ -94,11 +97,13 @@ public class DatabaseLokal {
                 "kode_barang VARCHAR(32) NOT NULL, " +
                 "jumlah INT NOT NULL, " +
                 "harga_satuan DOUBLE NOT NULL, " +
+                "harga_beli DOUBLE NULL, " +
                 "INDEX idx_detail_transaksi (id_transaksi)" +
                 ") ENGINE=InnoDB");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS shift (" +
                 "id_shift VARCHAR(64) PRIMARY KEY, " +
                 "nama_kasir VARCHAR(64), " +
+                "nomor_shift INT NOT NULL DEFAULT 1, " +
                 "waktu_buka DATETIME, " +
                 "waktu_tutup DATETIME NULL, " +
                 "modal_awal DOUBLE, " +
@@ -106,6 +111,9 @@ public class DatabaseLokal {
                 "total_penjualan_non_tunai DOUBLE, " +
                 "uang_fisik_laci DOUBLE, " +
                 "selisih DOUBLE, " +
+                "pengeluaran_kas DOUBLE NOT NULL DEFAULT 0, " +
+                "catatan_tutup VARCHAR(255) NULL, " +
+                "perlu_klarifikasi TINYINT NOT NULL DEFAULT 0, " +
                 "aktif TINYINT" +
                 ") ENGINE=InnoDB");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS pengguna (" +
@@ -113,7 +121,8 @@ public class DatabaseLokal {
                 "nama VARCHAR(128) NOT NULL, " +
                 "kata_sandi_hash VARCHAR(128) NOT NULL, " +
                 "peran VARCHAR(32) NOT NULL, " +
-                "aktif TINYINT NOT NULL DEFAULT 1" +
+                "aktif TINYINT NOT NULL DEFAULT 1, " +
+                "pemasok_id VARCHAR(32) NULL" +
                 ") ENGINE=InnoDB");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS pemasok (" +
                 "id_pemasok VARCHAR(32) PRIMARY KEY, " +
@@ -140,6 +149,8 @@ public class DatabaseLokal {
                 "kode_barang VARCHAR(32) NOT NULL, " +
                 "jumlah INT NOT NULL, " +
                 "jumlah_diterima INT NOT NULL DEFAULT 0, " +
+                "jumlah_rusak INT NOT NULL DEFAULT 0, " +
+                "rusak_diverifikasi TINYINT NOT NULL DEFAULT 0, " +
                 "harga_beli DOUBLE NOT NULL, " +
                 "INDEX idx_detail_pesanan (id_pesanan)" +
                 ") ENGINE=InnoDB");
@@ -165,6 +176,43 @@ public class DatabaseLokal {
                 ") ENGINE=InnoDB");
         } catch (SQLException e) {
             throw new RuntimeException("Gagal membuat tabel database: " + e.getMessage(), e);
+        }
+
+        // Migrasi ringan untuk database yang dibuat oleh versi aplikasi lama.
+        try (Connection c = koneksi()) {
+            pastikanKolom(c, "pengguna", "pemasok_id", "VARCHAR(32) NULL");
+            pastikanKolom(c, "detail_transaksi", "harga_beli", "DOUBLE NULL");
+            pastikanKolom(c, "shift", "nomor_shift", "INT NOT NULL DEFAULT 1");
+            pastikanKolom(c, "shift", "pengeluaran_kas", "DOUBLE NOT NULL DEFAULT 0");
+            pastikanKolom(c, "shift", "catatan_tutup", "VARCHAR(255) NULL");
+            pastikanKolom(c, "shift", "perlu_klarifikasi", "TINYINT NOT NULL DEFAULT 0");
+            pastikanKolom(c, "transaksi", "diduga_duplikat", "TINYINT NOT NULL DEFAULT 0");
+            pastikanKolom(c, "transaksi", "alasan_duplikat", "VARCHAR(255) NULL");
+            pastikanKolom(c, "transaksi", "jejak_duplikat", "TEXT NULL");
+            pastikanKolom(c, "detail_pesanan", "jumlah_rusak", "INT NOT NULL DEFAULT 0");
+            pastikanKolom(c, "detail_pesanan", "rusak_diverifikasi", "TINYINT NOT NULL DEFAULT 0");
+            try (Statement s = c.createStatement()) {
+                s.executeUpdate("UPDATE detail_transaksi dt JOIN barang b " +
+                    "ON b.kode_barang = dt.kode_barang SET dt.harga_beli = b.harga_beli " +
+                    "WHERE dt.harga_beli IS NULL OR dt.harga_beli = 0");
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Gagal memigrasikan tabel database: " + e.getMessage(), e);
+        }
+    }
+
+    private static void pastikanKolom(Connection c, String tabel, String kolom,
+                                      String definisi) throws SQLException {
+        boolean ada = false;
+        try (ResultSet r = c.getMetaData().getColumns(c.getCatalog(), null, tabel, kolom)) {
+            if (r.next()) {
+                ada = true;
+            }
+        }
+        if (!ada) {
+            try (Statement s = c.createStatement()) {
+                s.executeUpdate("ALTER TABLE " + tabel + " ADD COLUMN " + kolom + " " + definisi);
+            }
         }
     }
 
@@ -222,7 +270,8 @@ public class DatabaseLokal {
                     r.getString("nama"),
                     r.getString("kata_sandi_hash"),
                     Peran.dari(r.getString("peran")),
-                    r.getInt("aktif") != 0));
+                    r.getInt("aktif") != 0,
+                    r.getString("pemasok_id")));
             }
         } catch (SQLException e) {
             throw new RuntimeException("Gagal memuat pengguna: " + e.getMessage(), e);
@@ -236,7 +285,7 @@ public class DatabaseLokal {
         }
         try (Connection c = koneksi();
              PreparedStatement ps = c.prepareStatement(
-                 "SELECT username, nama, kata_sandi_hash, peran, aktif FROM pengguna " +
+                 "SELECT username, nama, kata_sandi_hash, peran, aktif, pemasok_id FROM pengguna " +
                  "WHERE LOWER(TRIM(username)) = LOWER(TRIM(?))")) {
             ps.setString(1, username);
             try (ResultSet r = ps.executeQuery()) {
@@ -248,7 +297,8 @@ public class DatabaseLokal {
                     r.getString("nama"),
                     r.getString("kata_sandi_hash"),
                     Peran.dari(r.getString("peran")),
-                    r.getInt("aktif") != 0);
+                    r.getInt("aktif") != 0,
+                    r.getString("pemasok_id"));
             }
         } catch (SQLException e) {
             throw new RuntimeException("Gagal membaca akun pengguna: " + e.getMessage(), e);
@@ -265,13 +315,14 @@ public class DatabaseLokal {
         }
         try (Connection c = koneksi();
              PreparedStatement ps = c.prepareStatement(
-                 "INSERT INTO pengguna (username, nama, kata_sandi_hash, peran, aktif) " +
-                 "VALUES (?,?,?,?,?)")) {
+                 "INSERT INTO pengguna (username, nama, kata_sandi_hash, peran, aktif, " +
+                 "pemasok_id) VALUES (?,?,?,?,?,?)")) {
             ps.setString(1, pengguna.getUsername().trim().toLowerCase());
             ps.setString(2, pengguna.getNama());
             ps.setString(3, pengguna.getKataSandiHash());
             ps.setString(4, pengguna.getPeran().name());
             ps.setInt(5, pengguna.isAktif() ? 1 : 0);
+            ps.setString(6, pengguna.getIdPemasok());
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("Gagal menambah pengguna \"" + pengguna.getUsername()
@@ -371,7 +422,8 @@ public class DatabaseLokal {
             for (Object[] h : header) {
                 List<DetailPesanan> detail = new ArrayList<>();
                 try (PreparedStatement ps = c.prepareStatement(
-                        "SELECT kode_barang, jumlah, jumlah_diterima, harga_beli " +
+                        "SELECT kode_barang, jumlah, jumlah_diterima, jumlah_rusak, " +
+                        "rusak_diverifikasi, harga_beli " +
                         "FROM detail_pesanan WHERE id_pesanan = ? ORDER BY id")) {
                     ps.setString(1, (String) h[0]);
                     try (ResultSet dr = ps.executeQuery()) {
@@ -382,6 +434,8 @@ public class DatabaseLokal {
                                     barang,
                                     dr.getInt("jumlah"),
                                     dr.getInt("jumlah_diterima"),
+                                    dr.getInt("jumlah_rusak"),
+                                    dr.getInt("rusak_diverifikasi") != 0,
                                     dr.getDouble("harga_beli")));
                             }
                         }
@@ -421,7 +475,8 @@ public class DatabaseLokal {
                     "dibayar, waktu_bayar) VALUES (?,?,?,?,?,?,?,?,?,?)");
                  PreparedStatement pd = c.prepareStatement(
                     "INSERT INTO detail_pesanan (id_pesanan, kode_barang, jumlah, " +
-                    "jumlah_diterima, harga_beli) VALUES (?,?,?,?,?)")) {
+                    "jumlah_diterima, jumlah_rusak, rusak_diverifikasi, harga_beli) " +
+                    "VALUES (?,?,?,?,?,?,?)")) {
                 for (PesananPembelian p : list) {
                     ps.setString(1, p.getIdPesanan());
                     ps.setString(2, p.getIdPemasok());
@@ -452,7 +507,9 @@ public class DatabaseLokal {
                         pd.setString(2, d.getBarang().getKodeBarang());
                         pd.setInt(3, d.getJumlah());
                         pd.setInt(4, d.getJumlahDiterima());
-                        pd.setDouble(5, d.getHargaBeli());
+                        pd.setInt(5, d.getJumlahRusak());
+                        pd.setInt(6, d.isRusakDiverifikasi() ? 1 : 0);
+                        pd.setDouble(7, d.getHargaBeli());
                         pd.executeUpdate();
                     }
                 }
@@ -621,7 +678,10 @@ public class DatabaseLokal {
                         r.getDouble("jumlah_bayar"),
                         r.getDouble("subtotal"),
                         r.getDouble("diskon"),
-                        r.getDouble("total_akhir")
+                        r.getDouble("total_akhir"),
+                        r.getInt("diduga_duplikat") != 0,
+                        r.getString("alasan_duplikat"),
+                        r.getString("jejak_duplikat")
                     });
                 }
             }
@@ -630,7 +690,7 @@ public class DatabaseLokal {
                 String id = (String) b[0];
                 List<DetailTransaksi> details = new ArrayList<>();
                 try (PreparedStatement ps = c.prepareStatement(
-                        "SELECT kode_barang, jumlah, harga_satuan FROM detail_transaksi " +
+                        "SELECT kode_barang, jumlah, harga_satuan, harga_beli FROM detail_transaksi " +
                         "WHERE id_transaksi = ? ORDER BY id")) {
                     ps.setString(1, id);
                     try (ResultSet dr = ps.executeQuery()) {
@@ -638,7 +698,8 @@ public class DatabaseLokal {
                             Barang barang = cariBarang(daftarBarang, dr.getString("kode_barang"));
                             if (barang != null) {
                                 details.add(new DetailTransaksi(
-                                    barang, dr.getInt("jumlah"), dr.getDouble("harga_satuan")));
+                                    barang, dr.getInt("jumlah"), dr.getDouble("harga_satuan"),
+                                    dr.getDouble("harga_beli")));
                             }
                         }
                     }
@@ -663,6 +724,7 @@ public class DatabaseLokal {
                     Transaksi.StatusKirim.valueOf((String) b[4]), (Boolean) b[5],
                     pembayaran, details,
                     (Double) b[8], (Double) b[9], totalAkhir);
+                t.pulihkanTandaDuplikat((Boolean) b[11], (String) b[12], (String) b[13]);
                 hasil.add(t);
             }
         } catch (SQLException e) {
@@ -680,11 +742,12 @@ public class DatabaseLokal {
             }
             try (PreparedStatement ps = c.prepareStatement(
                     "INSERT INTO transaksi (id_transaksi, idempotency_key, waktu_transaksi, " +
-                    "nama_kasir, subtotal, diskon, total_akhir, lunas, status_kirim, metode, jumlah_bayar) " +
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)");
+                    "nama_kasir, subtotal, diskon, total_akhir, lunas, status_kirim, metode, jumlah_bayar, " +
+                    "diduga_duplikat, alasan_duplikat, jejak_duplikat) " +
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
                  PreparedStatement pd = c.prepareStatement(
-                    "INSERT INTO detail_transaksi (id_transaksi, kode_barang, jumlah, harga_satuan) " +
-                    "VALUES (?,?,?,?)")) {
+                    "INSERT INTO detail_transaksi (id_transaksi, kode_barang, jumlah, " +
+                    "harga_satuan, harga_beli) VALUES (?,?,?,?,?)")) {
                 for (Transaksi t : list) {
                     ps.setString(1, t.getIdTransaksi());
                     ps.setString(2, t.getIdempotencyKey());
@@ -702,6 +765,9 @@ public class DatabaseLokal {
                         ps.setString(10, null);
                         ps.setDouble(11, 0);
                     }
+                    ps.setInt(12, t.isDidugaDuplikat() ? 1 : 0);
+                    ps.setString(13, t.getAlasanDuplikat());
+                    ps.setString(14, t.getJejakDuplikat());
                     ps.executeUpdate();
 
                     for (DetailTransaksi d : t.getDaftarDetail()) {
@@ -709,6 +775,7 @@ public class DatabaseLokal {
                         pd.setString(2, d.getBarang().getKodeBarang());
                         pd.setInt(3, d.getJumlah());
                         pd.setDouble(4, d.getHargaSatuan());
+                        pd.setDouble(5, d.getHargaBeli());
                         pd.executeUpdate();
                     }
                 }
@@ -716,6 +783,31 @@ public class DatabaseLokal {
             c.commit();
         } catch (SQLException e) {
             throw new RuntimeException("Gagal menyimpan transaksi: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Menyimpan metadata penandaan "diduga duplikat" saja. Baris transaksi dan
+     * nominalnya tidak dihapus atau ditulis ulang.
+     */
+    public static void simpanTandaDuplikat(Transaksi t) {
+        if (t == null) {
+            throw new IllegalArgumentException("Transaksi tidak boleh kosong");
+        }
+        try (Connection c = koneksi();
+             PreparedStatement ps = c.prepareStatement(
+                 "UPDATE transaksi SET diduga_duplikat = ?, alasan_duplikat = ?, " +
+                 "jejak_duplikat = ? WHERE id_transaksi = ?")) {
+            ps.setInt(1, t.isDidugaDuplikat() ? 1 : 0);
+            ps.setString(2, t.getAlasanDuplikat());
+            ps.setString(3, t.getJejakDuplikat());
+            ps.setString(4, t.getIdTransaksi());
+            if (ps.executeUpdate() == 0) {
+                throw new IllegalStateException("Transaksi tidak ditemukan di database");
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Gagal menyimpan penandaan duplikat: "
+                + e.getMessage(), e);
         }
     }
 
@@ -729,6 +821,7 @@ public class DatabaseLokal {
                 list.add(Shift.pulihkan(
                     r.getString("id_shift"),
                     r.getString("nama_kasir"),
+                    r.getInt("nomor_shift"),
                     buka != null ? buka.toLocalDateTime() : java.time.LocalDateTime.now(),
                     tutup != null ? tutup.toLocalDateTime() : null,
                     r.getDouble("modal_awal"),
@@ -736,6 +829,9 @@ public class DatabaseLokal {
                     r.getDouble("total_penjualan_non_tunai"),
                     r.getDouble("uang_fisik_laci"),
                     r.getDouble("selisih"),
+                    r.getDouble("pengeluaran_kas"),
+                    r.getString("catatan_tutup"),
+                    r.getInt("perlu_klarifikasi") != 0,
                     r.getInt("aktif") != 0));
             }
         } catch (SQLException e) {
@@ -751,24 +847,29 @@ public class DatabaseLokal {
                 s.executeUpdate("DELETE FROM shift");
             }
             try (PreparedStatement ps = c.prepareStatement(
-                    "INSERT INTO shift (id_shift, nama_kasir, waktu_buka, waktu_tutup, modal_awal, " +
-                    "total_penjualan_tunai, total_penjualan_non_tunai, uang_fisik_laci, selisih, aktif) " +
-                    "VALUES (?,?,?,?,?,?,?,?,?,?)")) {
+                    "INSERT INTO shift (id_shift, nama_kasir, nomor_shift, waktu_buka, " +
+                    "waktu_tutup, modal_awal, total_penjualan_tunai, total_penjualan_non_tunai, " +
+                    "uang_fisik_laci, selisih, pengeluaran_kas, catatan_tutup, perlu_klarifikasi, aktif) " +
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 for (Shift sh : list) {
                     ps.setString(1, sh.getIdShift());
                     ps.setString(2, sh.getNamaKasir());
-                    ps.setTimestamp(3, Timestamp.valueOf(sh.getWaktuBuka()));
+                    ps.setInt(3, sh.getNomorShift());
+                    ps.setTimestamp(4, Timestamp.valueOf(sh.getWaktuBuka()));
                     if (sh.getWaktuTutup() != null) {
-                        ps.setTimestamp(4, Timestamp.valueOf(sh.getWaktuTutup()));
+                        ps.setTimestamp(5, Timestamp.valueOf(sh.getWaktuTutup()));
                     } else {
-                        ps.setNull(4, java.sql.Types.TIMESTAMP);
+                        ps.setNull(5, java.sql.Types.TIMESTAMP);
                     }
-                    ps.setDouble(5, sh.getModalAwal());
-                    ps.setDouble(6, sh.getTotalPenjualanTunai());
-                    ps.setDouble(7, sh.getTotalPenjualanNonTunai());
-                    ps.setDouble(8, sh.getUangFisikLaci());
-                    ps.setDouble(9, sh.getSelisih());
-                    ps.setInt(10, sh.isAktif() ? 1 : 0);
+                    ps.setDouble(6, sh.getModalAwal());
+                    ps.setDouble(7, sh.getTotalPenjualanTunai());
+                    ps.setDouble(8, sh.getTotalPenjualanNonTunai());
+                    ps.setDouble(9, sh.getUangFisikLaci());
+                    ps.setDouble(10, sh.getSelisih());
+                    ps.setDouble(11, sh.getPengeluaranKas());
+                    ps.setString(12, sh.getCatatanTutup());
+                    ps.setInt(13, sh.isPerluKlarifikasi() ? 1 : 0);
+                    ps.setInt(14, sh.isAktif() ? 1 : 0);
                     ps.executeUpdate();
                 }
             }

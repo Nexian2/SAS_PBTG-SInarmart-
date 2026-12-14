@@ -11,9 +11,9 @@ import java.awt.*;
 import java.util.List;
 
 /**
- * Panel admin gudang / pemilik untuk mengelola data barang:
- * menambah barang, memperbarui harga, menambah stok, dan menonaktifkan barang.
- * Panel ini hanya memanggil method objek Barang dan DatabaseLokal.
+ * Panel pengelolaan data barang (P1) untuk admin gudang dan pemilik.
+ * Kode barang diperlakukan sebagai barcode unik. Admin gudang mencatat barang,
+ * harga beli, dan stok awal; pemilik menetapkan harga jual dan stok minimum.
  */
 public class BarangPanel extends JPanel {
     private final List<Barang> daftarBarang;
@@ -33,6 +33,7 @@ public class BarangPanel extends JPanel {
     private final JSpinner spinStok;
     private final JSpinner spinTambahStok;
     private final JCheckBox chkAktif;
+    private final JLabel lblMode;
 
     private boolean modeBaru = true;
     private Barang barangDiedit;
@@ -50,122 +51,194 @@ public class BarangPanel extends JPanel {
         this.peran = peran != null ? peran : Peran.PEMILIK;
         this.onBerubah = onBerubah;
 
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        setLayout(new BorderLayout(14, 0));
+        setBackground(Tema.BG);
 
         txtCari = new JTextField();
+        Tema.gayaField(txtCari);
         txtKode = new JTextField();
+        Tema.gayaField(txtKode);
         txtNama = new JTextField();
+        Tema.gayaField(txtNama);
         txtKategori = new JTextField();
+        Tema.gayaField(txtKategori);
         txtSatuan = new JTextField();
+        Tema.gayaField(txtSatuan);
         txtHargaBeli = new JTextField();
+        Tema.gayaField(txtHargaBeli);
         txtHargaJual = new JTextField();
+        Tema.gayaField(txtHargaJual);
         txtStokMin = new JTextField();
+        Tema.gayaField(txtStokMin);
         spinStok = new JSpinner(new SpinnerNumberModel(0, 0, 1_000_000, 1));
+        spinStok.setFont(Tema.font(13f));
+        spinStok.setAlignmentX(Component.LEFT_ALIGNMENT);
+        spinStok.setMaximumSize(new Dimension(Integer.MAX_VALUE,
+            spinStok.getPreferredSize().height));
         spinTambahStok = new JSpinner(new SpinnerNumberModel(1, 1, 1_000_000, 1));
+        spinTambahStok.setFont(Tema.font(13f));
+        spinTambahStok.setAlignmentX(Component.LEFT_ALIGNMENT);
         chkAktif = new JCheckBox("Aktif dijual", true);
+        chkAktif.setOpaque(false);
+        chkAktif.setFont(Tema.font(12.5f));
+        lblMode = Tema.lembut("Mode: Barang Baru", 11f);
 
         modelTabel = new DefaultTableModel(new String[]{
-            "Kode", "Nama", "Kategori", "Satuan", "Harga Beli", "Harga Jual",
+            "Barcode", "Nama Barang", "Kategori", "Satuan", "Harga Beli", "Harga Jual",
             "Stok", "Stok Min", "Status"
         }, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         tabel = new JTable(modelTabel);
-        tabel.setRowHeight(24);
+        Tema.gayaTabel(tabel);
         tabel.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tabel.getColumnModel().getColumn(1).setPreferredWidth(170);
 
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-            buatPanelTabel(), buatPanelForm());
-        split.setResizeWeight(0.62);
-        add(split, BorderLayout.CENTER);
+        add(buatPanelTabel(), BorderLayout.CENTER);
+        add(buatPanelForm(), BorderLayout.EAST);
 
         perbaruiTabel();
         kosongkanForm(true);
     }
 
     private JPanel buatPanelTabel() {
-        JPanel pnl = new JPanel(new BorderLayout(8, 8));
-        pnl.setBorder(BorderFactory.createTitledBorder("Data Barang"));
+        Tema.PanelKartu pnl = Tema.kartu(new BorderLayout(0, 10));
+        pnl.setBorder(new javax.swing.border.EmptyBorder(18, 20, 16, 20));
 
-        JPanel pnlCari = new JPanel(new BorderLayout(5, 0));
-        pnlCari.add(new JLabel("Cari: "), BorderLayout.WEST);
+        JPanel kepala = Tema.transparan(new BorderLayout(10, 0));
+        JPanel teks = Tema.transparan();
+        teks.setLayout(new BoxLayout(teks, BoxLayout.Y_AXIS));
+        teks.add(Tema.judul("Data Barang & Barcode", 15f));
+        teks.add(Box.createVerticalStrut(3));
+        teks.add(Tema.lembut("Barcode unik, harga, dan stok terkini. "
+            + "Barang diskontinu dinonaktifkan, bukan dihapus.", 10.5f));
+        kepala.add(teks, BorderLayout.WEST);
+
+        JPanel pnlCari = Tema.transparan(new BorderLayout(6, 0));
+        txtCari.setPreferredSize(new Dimension(210, 36));
+        txtCari.setToolTipText("Cari barcode, nama, atau kategori");
         pnlCari.add(txtCari, BorderLayout.CENTER);
-        pnlCari.add(new JButton("Cari"), BorderLayout.EAST);
+        JButton btnCari = Tema.tombolLembut("Cari");
+        btnCari.addActionListener(e -> perbaruiTabel());
+        pnlCari.add(btnCari, BorderLayout.EAST);
+        kepala.add(pnlCari, BorderLayout.EAST);
+        pnl.add(kepala, BorderLayout.NORTH);
+
         txtCari.addActionListener(e -> perbaruiTabel());
-        pnl.add(pnlCari, BorderLayout.NORTH);
+        pnl.add(Tema.gulir(tabel), BorderLayout.CENTER);
 
-        pnl.add(new JScrollPane(tabel), BorderLayout.CENTER);
-
-        JLabel lblInfo = new JLabel("Klik baris untuk mengubah data. "
-            + "Barang tidak dijual lagi dinonaktifkan, bukan dihapus.");
-        lblInfo.setForeground(new Color(120, 130, 140));
-        pnl.add(lblInfo, BorderLayout.SOUTH);
+        JLabel info = Tema.lembut("Klik baris untuk mengubah. "
+            + "Barcode ganda akan ditolak sistem.", 10.5f);
+        pnl.add(info, BorderLayout.SOUTH);
         return pnl;
     }
 
     private JPanel buatPanelForm() {
-        JPanel pnl = new JPanel(new BorderLayout(8, 8));
-        pnl.setBorder(BorderFactory.createTitledBorder("Form Barang"));
+        Tema.PanelKartu pnl = Tema.kartu(new BorderLayout(0, 12));
+        pnl.setPreferredSize(new Dimension(360, 100));
+        pnl.setBorder(new javax.swing.border.EmptyBorder(18, 20, 16, 20));
 
-        JPanel form = new JPanel(new GridLayout(0, 2, 8, 8));
-        form.add(new JLabel("Kode Barang:"));
-        form.add(txtKode);
-        form.add(new JLabel("Nama Barang:"));
-        form.add(txtNama);
-        form.add(new JLabel("Kategori:"));
-        form.add(txtKategori);
-        form.add(new JLabel("Satuan:"));
-        form.add(txtSatuan);
-        form.add(new JLabel("Harga Beli (Rp):"));
-        form.add(txtHargaBeli);
-        form.add(new JLabel("Harga Jual (Rp):"));
-        form.add(txtHargaJual);
-        form.add(new JLabel("Stok:"));
-        form.add(spinStok);
-        form.add(new JLabel("Stok Minimum:"));
-        form.add(txtStokMin);
-        form.add(new JLabel("Status:"));
-        form.add(chkAktif);
+        JPanel kepala = Tema.transparan(new BorderLayout());
+        kepala.add(Tema.judul("Form Barang", 15f), BorderLayout.WEST);
+        kepala.add(lblMode, BorderLayout.EAST);
+        pnl.add(kepala, BorderLayout.NORTH);
+
+        JPanel isi = Tema.transparan();
+        isi.setLayout(new BoxLayout(isi, BoxLayout.Y_AXIS));
+
+        isi.add(label("Barcode"));
+        isi.add(txtKode);
+        isi.add(Box.createVerticalStrut(9));
+        isi.add(label("Nama Barang"));
+        isi.add(txtNama);
+        isi.add(Box.createVerticalStrut(9));
+
+        JPanel barisDua = Tema.transparan(new GridLayout(1, 2, 10, 0));
+        JPanel kiri = Tema.transparan();
+        kiri.setLayout(new BoxLayout(kiri, BoxLayout.Y_AXIS));
+        kiri.add(label("Kategori"));
+        kiri.add(txtKategori);
+        JPanel kanan = Tema.transparan();
+        kanan.setLayout(new BoxLayout(kanan, BoxLayout.Y_AXIS));
+        kanan.add(label("Satuan"));
+        kanan.add(txtSatuan);
+        barisDua.add(kiri);
+        barisDua.add(kanan);
+        isi.add(barisDua);
+        isi.add(Box.createVerticalStrut(9));
+
+        JPanel barisHarga = Tema.transparan(new GridLayout(1, 2, 10, 0));
+        JPanel kiriHarga = Tema.transparan();
+        kiriHarga.setLayout(new BoxLayout(kiriHarga, BoxLayout.Y_AXIS));
+        kiriHarga.add(label("Harga Beli (Rp)"));
+        kiriHarga.add(txtHargaBeli);
+        JPanel kananHarga = Tema.transparan();
+        kananHarga.setLayout(new BoxLayout(kananHarga, BoxLayout.Y_AXIS));
+        kananHarga.add(label("Harga Jual (Rp)"));
+        kananHarga.add(txtHargaJual);
+        barisHarga.add(kiriHarga);
+        barisHarga.add(kananHarga);
+        isi.add(barisHarga);
+        isi.add(Box.createVerticalStrut(9));
+
+        JPanel barisStok = Tema.transparan(new GridLayout(1, 2, 10, 0));
+        JPanel kiriStok = Tema.transparan();
+        kiriStok.setLayout(new BoxLayout(kiriStok, BoxLayout.Y_AXIS));
+        kiriStok.add(label(modeBaru ? "Stok Awal" : "Stok Tercatat"));
+        kiriStok.add(spinStok);
+        JPanel kananStok = Tema.transparan();
+        kananStok.setLayout(new BoxLayout(kananStok, BoxLayout.Y_AXIS));
+        kananStok.add(label("Stok Minimum"));
+        kananStok.add(txtStokMin);
+        barisStok.add(kiriStok);
+        barisStok.add(kananStok);
+        isi.add(barisStok);
+        isi.add(Box.createVerticalStrut(10));
+        isi.add(chkAktif);
 
         if (peran == Peran.ADMIN_GUDANG) {
             txtHargaJual.setEnabled(false);
             txtStokMin.setEnabled(false);
             txtHargaJual.setToolTipText("Harga jual ditetapkan oleh pemilik");
             txtStokMin.setToolTipText("Batas stok minimum ditetapkan oleh pemilik");
+            spinStok.setEnabled(true);
         }
-        pnl.add(form, BorderLayout.NORTH);
 
-        JPanel aksi = new JPanel(new GridLayout(0, 1, 8, 8));
-        JButton btnBaru = new JButton("Barang Baru");
+        pnl.add(isi, BorderLayout.CENTER);
+
+        JPanel aksi = Tema.transparan();
+        aksi.setLayout(new BoxLayout(aksi, BoxLayout.Y_AXIS));
+
+        JPanel barisTombol = Tema.transparan(new GridLayout(1, 2, 8, 0));
+        JButton btnBaru = Tema.tombolGaris("Barang Baru");
         btnBaru.addActionListener(e -> kosongkanForm(true));
-
-        JButton btnSimpan = new JButton("Simpan");
+        JButton btnSimpan = Tema.tombolUtama("Simpan");
         btnSimpan.addActionListener(e -> simpan());
+        barisTombol.add(btnBaru);
+        barisTombol.add(btnSimpan);
+        aksi.add(barisTombol);
+        aksi.add(Box.createVerticalStrut(8));
 
-        JButton btnAktif = new JButton("Aktif / Nonaktifkan");
+        JButton btnAktif = Tema.tombolGaris("Aktif / Nonaktifkan");
         btnAktif.addActionListener(e -> ubahStatusAktif());
+        aksi.add(btnAktif);
+        aksi.add(Box.createVerticalStrut(10));
 
-        JPanel pnlTambah = new JPanel(new BorderLayout(6, 0));
-        pnlTambah.add(new JLabel("Tambah stok:"), BorderLayout.WEST);
+        JPanel pnlTambah = Tema.transparan(new BorderLayout(6, 0));
         pnlTambah.add(spinTambahStok, BorderLayout.CENTER);
-        JButton btnTambahStok = new JButton("Tambah");
+        JButton btnTambahStok = Tema.tombolLembut("Tambah Stok");
         btnTambahStok.addActionListener(e -> tambahStok());
         pnlTambah.add(btnTambahStok, BorderLayout.EAST);
-
-        aksi.add(btnBaru);
-        aksi.add(btnSimpan);
-        aksi.add(btnAktif);
         aksi.add(pnlTambah);
 
-        JLabel lblCatatan = new JLabel(peran == Peran.ADMIN_GUDANG
-            ? "<html>Admin gudang mencatat barang dan harga beli; harga jual serta "
-              + "stok minimum ditetapkan pemilik.</html>"
-            : "<html>Harga lama tetap tercatat pada transaksi yang sudah terjadi "
-              + "karena detail transaksi menyimpan harga satuan.</html>");
-        lblCatatan.setForeground(new Color(120, 130, 140));
+        JLabel lblCatatan = Tema.lembut(peran == Peran.ADMIN_GUDANG
+            ? "<html>Admin gudang mencatat barcode, harga beli, dan stok awal. "
+              + "Harga jual serta stok minimum ditetapkan pemilik.</html>"
+            : "<html>Harga jual tidak boleh lebih rendah dari harga beli. "
+              + "Riwayat transaksi lama tetap memakai harga saat transaksi.</html>", 10f);
+        lblCatatan.setBorder(new javax.swing.border.EmptyBorder(10, 0, 0, 0));
         aksi.add(lblCatatan);
-        pnl.add(aksi, BorderLayout.CENTER);
+        pnl.add(aksi, BorderLayout.SOUTH);
 
         tabel.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -173,6 +246,13 @@ public class BarangPanel extends JPanel {
             }
         });
         return pnl;
+    }
+
+    private JLabel label(String teks) {
+        JLabel l = Tema.lembut(teks, 10.5f);
+        l.setFont(Tema.font(Font.BOLD, 10.5f));
+        l.setBorder(new javax.swing.border.EmptyBorder(0, 0, 3, 0));
+        return l;
     }
 
     public void perbaruiData() {
@@ -211,7 +291,8 @@ public class BarangPanel extends JPanel {
         if (row == -1) {
             return null;
         }
-        String kode = (String) modelTabel.getValueAt(row, 0);
+        int modelRow = tabel.convertRowIndexToModel(row);
+        String kode = (String) modelTabel.getValueAt(modelRow, 0);
         for (Barang b : daftarBarang) {
             if (b.getKodeBarang().equals(kode)) {
                 return b;
@@ -231,8 +312,10 @@ public class BarangPanel extends JPanel {
     private void isiForm(Barang b) {
         modeBaru = false;
         barangDiedit = b;
+        lblMode.setText("Mode: Ubah");
         txtKode.setText(b.getKodeBarang());
         txtKode.setEditable(false);
+        txtKode.setBackground(UIManager.getColor("TextField.background"));
         txtNama.setText(b.getNamaBarang());
         txtKategori.setText(b.getKategori());
         txtSatuan.setText(b.getSatuan());
@@ -246,16 +329,18 @@ public class BarangPanel extends JPanel {
     private void kosongkanForm(boolean baru) {
         modeBaru = baru;
         barangDiedit = null;
+        lblMode.setText(baru ? "Mode: Barang Baru" : "Mode: Ubah");
         tabel.clearSelection();
         txtKode.setText("");
         txtKode.setEditable(true);
+        txtKode.setBackground(UIManager.getColor("TextField.background"));
         txtNama.setText("");
         txtKategori.setText("");
         txtSatuan.setText("");
         txtHargaBeli.setText("");
         txtHargaJual.setText("");
         spinStok.setValue(0);
-        txtStokMin.setText(peran == Peran.ADMIN_GUDANG ? "5" : "0");
+        txtStokMin.setText(peran == Peran.PEMILIK ? "0" : "5");
         chkAktif.setSelected(true);
         spinTambahStok.setValue(1);
     }
@@ -266,25 +351,30 @@ public class BarangPanel extends JPanel {
             String kode = txtKode.getText().trim();
             String nama = txtNama.getText().trim();
             if (kode.isEmpty() || nama.isEmpty()) {
-                throw new IllegalArgumentException("Kode dan nama barang wajib diisi");
+                throw new IllegalArgumentException("Barcode dan nama barang wajib diisi");
             }
             if (txtKategori.getText().trim().isEmpty() || txtSatuan.getText().trim().isEmpty()) {
                 throw new IllegalArgumentException("Kategori dan satuan wajib diisi");
             }
             double hargaBeli = bacaAngka(txtHargaBeli.getText(), "Harga beli");
-            double hargaJual = pemilik ? bacaAngka(txtHargaJual.getText(), "Harga jual") : 0;
+            double hargaJual = pemilik
+                ? bacaAngka(txtHargaJual.getText(), "Harga jual")
+                : hargaBeli;
             int stok = (Integer) spinStok.getValue();
-            int stokMin = pemilik ? (int) bacaAngka(txtStokMin.getText(), "Stok minimum") : 5;
+            int stokMin = pemilik
+                ? (int) bacaAngka(txtStokMin.getText(), "Stok minimum")
+                : 5;
 
             if (modeBaru) {
                 for (Barang b : daftarBarang) {
                     if (b.getKodeBarang().equalsIgnoreCase(kode)) {
-                        throw new IllegalArgumentException("Kode barang sudah dipakai");
+                        throw new IllegalArgumentException("Kode barcode sudah digunakan");
                     }
                 }
                 if (!pemilik) {
-                    // Admin gudang hanya mencatat harga beli; harga jual awal
-                    // disamakan dulu, lalu pemilik menetapkannya.
+                    // Admin gudang mencatat harga beli dan stok awal. Harga jual
+                    // sementara disamakan agar barang dapat langsung dipindai,
+                    // lalu pemilik menetapkannya pada menu yang sama.
                     hargaJual = hargaBeli;
                     stokMin = 5;
                 }

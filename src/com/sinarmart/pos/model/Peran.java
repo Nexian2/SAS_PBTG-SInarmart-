@@ -7,7 +7,8 @@ package com.sinarmart.pos.model;
 public enum Peran {
     KASIR("Kasir"),
     ADMIN_GUDANG("Admin Gudang"),
-    PEMILIK("Pemilik");
+    PEMILIK("Pemilik"),
+    PEMASOK("Pemasok");
 
     private final String label;
 
@@ -29,6 +30,11 @@ public enum Peran {
 
     public boolean bolehLihatLaporan() {
         return this == PEMILIK;
+    }
+
+    /** Pemasok hanya boleh membuka panel pesanan miliknya sendiri. */
+    public boolean bolehLihatPesananSendiri() {
+        return this == PEMASOK;
     }
 
     public static Peran dari(String teks) {

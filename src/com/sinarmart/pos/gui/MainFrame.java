@@ -41,6 +41,7 @@ public class MainFrame extends JFrame {
     private PengadaanPanel pengadaanPanel;
     private ReturPanel returPanel;
     private LaporanPanel laporanPanel;
+    private PemasokPanel pemasokPanel;
     private final JTabbedPane tabbedPane;
 
     public MainFrame(String baseDir) {
@@ -152,6 +153,7 @@ public class MainFrame extends JFrame {
             if (koneksiBar != null) koneksiBar.perbaruiTampilan();
             if (riwayatPanel != null) riwayatPanel.perbaruiTabel();
             if (laporanPanel != null) laporanPanel.perbarui();
+            if (pemasokPanel != null) pemasokPanel.perbaruiData();
         });
 
         JPanel pnlTop = new JPanel(new BorderLayout());
@@ -165,7 +167,7 @@ public class MainFrame extends JFrame {
             tabbedPane.addTab("Kasir Penjualan", kasirPanel);
             tabbedPane.addTab("Riwayat Transaksi", riwayatPanel);
             returPanel = new ReturPanel(daftarTransaksiLokal, daftarBarang, daftarRetur,
-                peran, namaKasirLogin, () -> {
+                peran, namaKasirLogin, folderStruk, () -> {
                     if (kasirPanel != null) kasirPanel.perbaruiKatalog();
                     if (barangPanel != null) barangPanel.perbaruiData();
                     if (pengadaanPanel != null) pengadaanPanel.perbaruiSemua();
@@ -182,7 +184,8 @@ public class MainFrame extends JFrame {
             });
             tabbedPane.addTab("Kelola Barang", barangPanel);
 
-            pengadaanPanel = new PengadaanPanel(daftarBarang, daftarPemasok, daftarPesanan, () -> {
+            pengadaanPanel = new PengadaanPanel(daftarBarang, daftarPemasok, daftarPesanan,
+                peran, () -> {
                 if (kasirPanel != null) kasirPanel.perbaruiKatalog();
                 if (barangPanel != null) barangPanel.perbaruiData();
                 if (laporanPanel != null) laporanPanel.perbarui();
@@ -191,11 +194,20 @@ public class MainFrame extends JFrame {
         }
 
         if (peran.bolehLihatLaporan()) {
-            laporanPanel = new LaporanPanel(daftarBarang, daftarTransaksiLokal, daftarRetur);
+            laporanPanel = new LaporanPanel(daftarBarang, daftarTransaksiLokal,
+                daftarRetur, daftarPesanan);
             tabbedPane.addTab("Laporan", laporanPanel);
         }
 
+        if (peran.bolehLihatPesananSendiri()) {
+            String idPemasok = pengguna != null ? pengguna.getIdPemasok() : null;
+            String namaPemasok = namaPemasok(idPemasok);
+            pemasokPanel = new PemasokPanel(daftarPesanan, idPemasok, namaPemasok);
+            tabbedPane.addTab("Pesanan Pemasok", pemasokPanel);
+        }
+
         rootPanel.add(tabbedPane, BorderLayout.CENTER);
+        setJMenuBar(buatMenu());
 
         if (peran.bolehJual()) {
             for (Shift s : daftarShift) {
@@ -211,7 +223,7 @@ public class MainFrame extends JFrame {
         }
 
         setContentPane(rootPanel);
-        if (peran.bolehJual()) {
+        if (peran == Peran.KASIR) {
             SwingUtilities.invokeLater(this::bukaShiftPertama);
         }
     }
@@ -220,6 +232,71 @@ public class MainFrame extends JFrame {
         if (shiftAktif == null) {
             kelolaShift();
         }
+    }
+
+    /** Menu sederhana untuk navigasi dan pengujian proteksi hak akses. */
+    private JMenuBar buatMenu() {
+        JMenuBar bar = new JMenuBar();
+        JMenu menu = new JMenu("Menu");
+        menu.add(itemMenu("Transaksi Kasir", "Kasir Penjualan"));
+        menu.add(itemMenu("Riwayat Transaksi", "Riwayat Transaksi"));
+        menu.add(itemMenu("Retur Barang", "Retur Barang"));
+        menu.addSeparator();
+        menu.add(itemMenu("Kelola Barang", "Kelola Barang"));
+        menu.add(itemMenu("Pengadaan", "Pengadaan"));
+        menu.add(itemMenu("Pesanan Pemasok", "Pesanan Pemasok"));
+        menu.add(itemMenu("Laporan", "Laporan"));
+        menu.addSeparator();
+
+        JMenuItem shift = new JMenuItem("Buka/Tutup Shift");
+        shift.addActionListener(e -> {
+            if (peran.bolehJual()) {
+                kelolaShift();
+            } else {
+                tolakAkses();
+            }
+        });
+        menu.add(shift);
+
+        JMenuItem keluar = new JMenuItem("Logout");
+        keluar.addActionListener(e -> logout());
+        menu.add(keluar);
+
+        bar.add(menu);
+        return bar;
+    }
+
+    private String namaPemasok(String idPemasok) {
+        if (idPemasok != null) {
+            for (Pemasok p : daftarPemasok) {
+                if (idPemasok.equalsIgnoreCase(p.getIdPemasok())) {
+                    return p.getNama();
+                }
+            }
+        }
+        return pengguna != null ? pengguna.getNama() : null;
+    }
+
+    private JMenuItem itemMenu(String label, String judulTab) {
+        JMenuItem item = new JMenuItem(label);
+        item.addActionListener(e -> bukaModul(judulTab));
+        return item;
+    }
+
+    private void bukaModul(String judulTab) {
+        for (int i = 0; i < tabbedPane.getTabCount(); i++) {
+            if (tabbedPane.getTitleAt(i).equals(judulTab)) {
+                tabbedPane.setSelectedIndex(i);
+                return;
+            }
+        }
+        tolakAkses();
+    }
+
+    private void tolakAkses() {
+        JOptionPane.showMessageDialog(this,
+            "Akses Ditolak: Anda tidak memiliki wewenang untuk membuka modul ini",
+            "Akses Ditolak", JOptionPane.ERROR_MESSAGE);
     }
 
     private void kelolaShift() {

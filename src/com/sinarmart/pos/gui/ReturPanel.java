@@ -11,23 +11,26 @@ import com.sinarmart.pos.service.Struk;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.io.File;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
- * Panel retur (P5) untuk kasir dan pemilik. Kasir mengajukan retur,
- * pemilik menyetujui atau menolak.
+ * Panel retur (P5) untuk kasir dan pemilik. Kasir mengajukan retur dengan
+ * syarat struk dan maksimal 2 hari, pemilik menyetujui atau menolak.
  */
 public class ReturPanel extends JPanel {
-    private static final DateTimeFormatter TGL_WAKTU = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter TGL_WAKTU =
+        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final List<Transaksi> daftarTransaksi;
     private final List<Barang> daftarBarang;
     private final List<Retur> daftarRetur;
     private final Peran peran;
     private final String namaKasir;
+    private final String folderStruk;
     private final Runnable onBerubah;
 
     private DefaultTableModel modelTransaksi;
@@ -37,44 +40,50 @@ public class ReturPanel extends JPanel {
 
     public ReturPanel(List<Transaksi> daftarTransaksi, List<Barang> daftarBarang,
                       List<Retur> daftarRetur, Peran peran, String namaKasir,
-                      Runnable onBerubah) {
+                      String folderStruk, Runnable onBerubah) {
         this.daftarTransaksi = daftarTransaksi;
         this.daftarBarang = daftarBarang;
         this.daftarRetur = daftarRetur;
         this.peran = peran;
         this.namaKasir = namaKasir;
+        this.folderStruk = folderStruk;
         this.onBerubah = onBerubah;
 
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-            buatPanelTransaksi(), buatPanelRetur());
-        split.setResizeWeight(0.45);
-        add(split, BorderLayout.CENTER);
+        setLayout(new GridLayout(1, 2, 16, 0));
+        setBackground(Tema.BG);
+        add(buatPanelTransaksi());
+        add(buatPanelRetur());
 
         perbaruiTabel();
     }
 
     private JPanel buatPanelTransaksi() {
-        JPanel pnl = new JPanel(new BorderLayout(8, 8));
-        pnl.setBorder(BorderFactory.createTitledBorder("Transaksi yang Dapat Diretur"));
+        Tema.PanelKartu pnl = Tema.kartu(new BorderLayout(0, 10));
+        pnl.setBorder(new javax.swing.border.EmptyBorder(18, 20, 18, 20));
+
+        JPanel kepala = Tema.transparan();
+        kepala.setLayout(new BoxLayout(kepala, BoxLayout.Y_AXIS));
+        kepala.add(Tema.judul("Transaksi yang Dapat Diretur", 14.5f));
+        kepala.add(Box.createVerticalStrut(3));
+        kepala.add(Tema.lembut("Hanya transaksi lunas, memiliki struk, dan maksimal 2 hari.", 10.5f));
+        pnl.add(kepala, BorderLayout.NORTH);
 
         modelTransaksi = new DefaultTableModel(new String[]{
-            "No Transaksi", "Waktu", "Kasir", "Total"
+            "No Transaksi", "Waktu", "Kasir", "Total", "Struk"
         }, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         tabelTransaksi = new JTable(modelTransaksi);
-        tabelTransaksi.setRowHeight(24);
+        Tema.gayaTabel(tabelTransaksi);
         tabelTransaksi.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        pnl.add(new JScrollPane(tabelTransaksi), BorderLayout.CENTER);
+        tabelTransaksi.getColumnModel().getColumn(0).setPreferredWidth(135);
+        tabelTransaksi.getColumnModel().getColumn(1).setPreferredWidth(95);
+        pnl.add(Tema.gulir(tabelTransaksi), BorderLayout.CENTER);
 
-        JPanel pnlBawah = new JPanel(new BorderLayout(8, 0));
-        JLabel lblInfo = new JLabel("Maksimal 2 hari setelah pembelian.");
-        lblInfo.setForeground(new Color(120, 130, 140));
+        JPanel pnlBawah = Tema.transparan(new BorderLayout(8, 0));
+        JLabel lblInfo = Tema.lembut("Retur hari ke-3 atau tanpa struk akan ditolak.", 10.5f);
         pnlBawah.add(lblInfo, BorderLayout.CENTER);
-        JButton btnAjukan = new JButton("Ajukan Retur");
+        JButton btnAjukan = Tema.tombolUtama("Ajukan Retur");
         btnAjukan.addActionListener(e -> ajukanRetur());
         pnlBawah.add(btnAjukan, BorderLayout.EAST);
         pnl.add(pnlBawah, BorderLayout.SOUTH);
@@ -82,38 +91,54 @@ public class ReturPanel extends JPanel {
     }
 
     private JPanel buatPanelRetur() {
-        JPanel pnl = new JPanel(new BorderLayout(8, 8));
-        pnl.setBorder(BorderFactory.createTitledBorder("Daftar Retur"));
+        Tema.PanelKartu pnl = Tema.kartu(new BorderLayout(0, 10));
+        pnl.setBorder(new javax.swing.border.EmptyBorder(18, 20, 18, 20));
+
+        JPanel kepala = Tema.transparan();
+        kepala.setLayout(new BoxLayout(kepala, BoxLayout.Y_AXIS));
+        kepala.add(Tema.judul("Daftar Retur", 14.5f));
+        kepala.add(Box.createVerticalStrut(3));
+        kepala.add(Tema.lembut("Barang baik kembali ke stok; barang rusak dicatat sebagai kerugian.", 10.5f));
+        pnl.add(kepala, BorderLayout.NORTH);
 
         modelRetur = new DefaultTableModel(new String[]{
-            "ID Retur", "Transaksi", "Waktu", "Total Kembali", "Kerugian", "Status", "Alasan"
+            "ID Retur", "Transaksi", "Waktu", "Total", "Kerugian", "Status", "Alasan"
         }, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         tabelRetur = new JTable(modelRetur);
-        tabelRetur.setRowHeight(24);
+        Tema.gayaTabel(tabelRetur);
         tabelRetur.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        pnl.add(new JScrollPane(tabelRetur), BorderLayout.CENTER);
+        tabelRetur.getColumnModel().getColumn(0).setPreferredWidth(95);
+        tabelRetur.getColumnModel().getColumn(1).setPreferredWidth(125);
+        tabelRetur.getColumnModel().getColumn(2).setPreferredWidth(90);
+        tabelRetur.getColumnModel().getColumn(3).setPreferredWidth(90);
+        pnl.add(Tema.gulir(tabelRetur), BorderLayout.CENTER);
 
-        JPanel pnlTombol = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        JButton btnDetail = new JButton("Lihat Detail");
+        JPanel pnlTombol = Tema.transparan(new FlowLayout(FlowLayout.RIGHT, 7, 0));
+        JButton btnDetail = Tema.tombolGaris("Lihat Detail");
         btnDetail.addActionListener(e -> lihatDetail());
         pnlTombol.add(btnDetail);
 
         if (peran == Peran.PEMILIK) {
-            JButton btnSetujui = new JButton("Setujui");
+            JButton btnSetujui = Tema.tombolLembut("Setujui");
             btnSetujui.addActionListener(e -> setujui());
-            JButton btnTolak = new JButton("Tolak");
+            JButton btnTolak = Tema.tombolGaris("Tolak");
             btnTolak.addActionListener(e -> tolak());
             pnlTombol.add(btnSetujui);
             pnlTombol.add(btnTolak);
         }
 
-        JButton btnRefresh = new JButton("Refresh");
+        JButton btnRefresh = Tema.tombolGaris("Refresh");
         btnRefresh.addActionListener(e -> perbaruiTabel());
         pnlTombol.add(btnRefresh);
         pnl.add(pnlTombol, BorderLayout.SOUTH);
         return pnl;
+    }
+
+    private boolean strukTersedia(Transaksi t) {
+        if (folderStruk == null) return true;
+        return new File(folderStruk, t.getIdTransaksi() + ".txt").exists();
     }
 
     public void perbaruiTabel() {
@@ -127,7 +152,8 @@ public class ReturPanel extends JPanel {
                 t.getIdTransaksi(),
                 t.getWaktuTransaksi().format(TGL_WAKTU),
                 t.getNamaKasir(),
-                "Rp " + Struk.formatRupiah(t.getTotalAkhir())
+                "Rp " + Struk.formatRupiah(t.getTotalAkhir()),
+                strukTersedia(t) ? "Ada" : "Tidak ada"
             });
         }
 
@@ -150,7 +176,8 @@ public class ReturPanel extends JPanel {
         if (row == -1) {
             return null;
         }
-        String id = (String) modelTransaksi.getValueAt(row, 0);
+        int modelRow = tabelTransaksi.convertRowIndexToModel(row);
+        String id = (String) modelTransaksi.getValueAt(modelRow, 0);
         for (Transaksi t : daftarTransaksi) {
             if (t.getIdTransaksi().equals(id)) {
                 return t;
@@ -164,7 +191,8 @@ public class ReturPanel extends JPanel {
         if (row == -1) {
             return null;
         }
-        String id = (String) modelRetur.getValueAt(row, 0);
+        int modelRow = tabelRetur.convertRowIndexToModel(row);
+        String id = (String) modelRetur.getValueAt(modelRow, 0);
         for (Retur r : daftarRetur) {
             if (r.getIdRetur().equals(id)) {
                 return r;
@@ -178,6 +206,12 @@ public class ReturPanel extends JPanel {
         if (transaksi == null) {
             JOptionPane.showMessageDialog(this, "Pilih transaksi terlebih dahulu",
                 "Peringatan", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (!strukTersedia(transaksi)) {
+            JOptionPane.showMessageDialog(this,
+                "Struk transaksi tidak ditemukan. Retur tanpa struk tidak dapat diproses.",
+                "Struk Tidak Ditemukan", JOptionPane.ERROR_MESSAGE);
             return;
         }
         Frame parent = (Frame) SwingUtilities.getWindowAncestor(this);
@@ -244,6 +278,7 @@ public class ReturPanel extends JPanel {
         try {
             ReturService.tolak(retur, daftarRetur);
             perbaruiTabel();
+            if (onBerubah != null) onBerubah.run();
             JOptionPane.showMessageDialog(this, "Retur ditolak",
                 "Retur Ditolak", JOptionPane.INFORMATION_MESSAGE);
         } catch (RuntimeException ex) {
@@ -276,6 +311,7 @@ public class ReturPanel extends JPanel {
         sb.append("\nKerugian: Rp ").append(Struk.formatRupiah(retur.getKerugian()));
         JTextArea area = new JTextArea(sb.toString(), 12, 46);
         area.setEditable(false);
+        area.setFont(Tema.font(12f));
         JOptionPane.showMessageDialog(this, new JScrollPane(area),
             "Detail Retur", JOptionPane.INFORMATION_MESSAGE);
     }

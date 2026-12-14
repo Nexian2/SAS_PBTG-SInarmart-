@@ -143,6 +143,23 @@ public class PesananPembelian {
         return total;
     }
 
+    public int getTotalRusak() {
+        int total = 0;
+        for (DetailPesanan d : daftarDetail) {
+            total += d.getJumlahRusak();
+        }
+        return total;
+    }
+
+    public boolean adaRusakMenungguVerifikasi() {
+        for (DetailPesanan d : daftarDetail) {
+            if (d.getJumlahRusak() > 0 && !d.isRusakDiverifikasi()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean isTerlambat() {
         return "UTANG".equalsIgnoreCase(metodePembayaran) && !dibayar
             && jatuhTempo != null && LocalDate.now().isAfter(jatuhTempo);

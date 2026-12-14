@@ -9,7 +9,8 @@ import java.awt.*;
 import java.util.List;
 
 /**
- * Dialog pengelolaan data pemasok (P2).
+ * Dialog pengelolaan data pemasok (P2). Menyediakan daftar pemasok tetap
+ * beserta status aktifnya untuk pembuatan PO.
  */
 public class PemasokDialog extends JDialog {
     private final List<Pemasok> daftarPemasok;
@@ -27,54 +28,79 @@ public class PemasokDialog extends JDialog {
         this.daftarPemasok = daftarPemasok;
         this.onBerubah = onBerubah;
 
-        setSize(720, 440);
+        setSize(780, 480);
         setLocationRelativeTo(parent);
-        setLayout(new BorderLayout(10, 10));
+        setLayout(new BorderLayout(14, 0));
+        getContentPane().setBackground(Tema.BG);
+        getContentPane().setBackground(Tema.BG);
 
+        JPanel atas = Tema.transparan();
+        atas.setLayout(new BoxLayout(atas, BoxLayout.Y_AXIS));
+        atas.setBorder(new javax.swing.border.EmptyBorder(16, 18, 6, 18));
+        atas.add(Tema.judul("Daftar Pemasok Tetap", 18f));
+        atas.add(Box.createVerticalStrut(3));
+        atas.add(Tema.lembut("Pemasok aktif dapat dipilih saat membuat pengadaan PO.", 10.5f));
+        add(atas, BorderLayout.NORTH);
+
+        Tema.PanelKartu kartuTabel = Tema.kartu(new BorderLayout());
+        kartuTabel.setBorder(new javax.swing.border.EmptyBorder(4, 18, 16, 8));
         modelTabel = new DefaultTableModel(new String[]{
             "ID", "Nama Pemasok", "Telepon", "Alamat", "Status"
         }, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         tabel = new JTable(modelTabel);
-        tabel.setRowHeight(24);
+        Tema.gayaTabel(tabel);
         tabel.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tabel.getColumnModel().getColumn(1).setPreferredWidth(150);
+        kartuTabel.add(Tema.gulir(tabel), BorderLayout.CENTER);
+        add(kartuTabel, BorderLayout.CENTER);
 
-        JPanel pnlTabel = new JPanel(new BorderLayout(5, 5));
-        pnlTabel.setBorder(BorderFactory.createTitledBorder("Daftar Pemasok"));
-        pnlTabel.add(new JScrollPane(tabel), BorderLayout.CENTER);
-        add(pnlTabel, BorderLayout.CENTER);
+        Tema.PanelKartu kartuForm = Tema.kartu(new BorderLayout(0, 10));
+        kartuForm.setPreferredSize(new Dimension(290, 100));
+        kartuForm.setBorder(new javax.swing.border.EmptyBorder(16, 16, 16, 16));
+        kartuForm.add(Tema.judul("Form Pemasok", 14f), BorderLayout.NORTH);
 
-        JPanel pnlForm = new JPanel(new BorderLayout(8, 8));
-        pnlForm.setBorder(BorderFactory.createTitledBorder("Form Pemasok"));
-        JPanel form = new JPanel(new GridLayout(0, 2, 8, 8));
+        JPanel form = Tema.transparan();
+        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         txtNama = new JTextField();
+        Tema.gayaField(txtNama);
         txtTelepon = new JTextField();
+        Tema.gayaField(txtTelepon);
         txtAlamat = new JTextField();
+        Tema.gayaField(txtAlamat);
         chkAktif = new JCheckBox("Aktif", true);
-        form.add(new JLabel("Nama:"));
+        chkAktif.setOpaque(false);
+        chkAktif.setFont(Tema.font(12f));
+
+        form.add(label("Nama Pemasok"));
         form.add(txtNama);
-        form.add(new JLabel("Telepon:"));
+        form.add(Box.createVerticalStrut(8));
+        form.add(label("Telepon"));
         form.add(txtTelepon);
-        form.add(new JLabel("Alamat:"));
+        form.add(Box.createVerticalStrut(8));
+        form.add(label("Alamat"));
         form.add(txtAlamat);
-        form.add(new JLabel("Status:"));
+        form.add(Box.createVerticalStrut(8));
         form.add(chkAktif);
-        pnlForm.add(form, BorderLayout.NORTH);
+        kartuForm.add(form, BorderLayout.CENTER);
 
-        JPanel pnlTombol = new JPanel(new GridLayout(0, 1, 6, 6));
-        JButton btnBaru = new JButton("Pemasok Baru");
+        JPanel tombol = Tema.transparan(new GridLayout(0, 1, 0, 7));
+        JButton btnBaru = Tema.tombolGaris("Pemasok Baru");
         btnBaru.addActionListener(e -> kosongkanForm());
-        JButton btnSimpan = new JButton("Simpan");
+        JButton btnSimpan = Tema.tombolUtama("Simpan");
         btnSimpan.addActionListener(e -> simpan());
-        JButton btnTutup = new JButton("Tutup");
+        JButton btnTutup = Tema.tombolGaris("Tutup");
         btnTutup.addActionListener(e -> dispose());
+        tombol.add(btnBaru);
+        tombol.add(btnSimpan);
+        tombol.add(btnTutup);
+        kartuForm.add(tombol, BorderLayout.SOUTH);
 
-        pnlTombol.add(btnBaru);
-        pnlTombol.add(btnSimpan);
-        pnlTombol.add(btnTutup);
-        pnlForm.add(pnlTombol, BorderLayout.CENTER);
-        add(pnlForm, BorderLayout.EAST);
+        JPanel wadahForm = Tema.transparan(new BorderLayout());
+        wadahForm.setBorder(new javax.swing.border.EmptyBorder(4, 6, 16, 18));
+        wadahForm.add(kartuForm, BorderLayout.CENTER);
+        add(wadahForm, BorderLayout.EAST);
 
         tabel.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -84,6 +110,13 @@ public class PemasokDialog extends JDialog {
 
         perbaruiTabel();
         kosongkanForm();
+    }
+
+    private JLabel label(String teks) {
+        JLabel l = Tema.lembut(teks, 10.5f);
+        l.setFont(Tema.font(Font.BOLD, 10.5f));
+        l.setBorder(new javax.swing.border.EmptyBorder(0, 0, 3, 0));
+        return l;
     }
 
     private void perbaruiTabel() {
@@ -101,7 +134,8 @@ public class PemasokDialog extends JDialog {
         if (row == -1) {
             return;
         }
-        String id = (String) modelTabel.getValueAt(row, 0);
+        int modelRow = tabel.convertRowIndexToModel(row);
+        String id = (String) modelTabel.getValueAt(modelRow, 0);
         dipilih = null;
         for (Pemasok p : daftarPemasok) {
             if (p.getIdPemasok().equals(id)) {
@@ -109,7 +143,9 @@ public class PemasokDialog extends JDialog {
                 break;
             }
         }
-        if (dipilih == null) return;
+        if (dipilih == null) {
+            return;
+        }
         txtNama.setText(dipilih.getNama());
         txtTelepon.setText(dipilih.getTelepon());
         txtAlamat.setText(dipilih.getAlamat());
@@ -144,7 +180,9 @@ public class PemasokDialog extends JDialog {
             }
             DatabaseLokal.simpanPemasok(daftarPemasok);
             perbaruiTabel();
-            if (onBerubah != null) onBerubah.run();
+            if (onBerubah != null) {
+                onBerubah.run();
+            }
             JOptionPane.showMessageDialog(this, "Data pemasok berhasil disimpan",
                 "Berhasil", JOptionPane.INFORMATION_MESSAGE);
         } catch (RuntimeException ex) {

@@ -10,11 +10,14 @@ import com.sinarmart.pos.service.Struk;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.time.temporal.ChronoUnit;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Dialog pengajuan retur: kasir memilih barang, jumlah, dan kondisi barang.
+ * Dialog pengajuan retur (P5): kasir memilih barang, jumlah, dan kondisi.
+ * Barang baik kembali ke stok; barang rusak dicatat sebagai kerugian.
  */
 public class ReturDialog extends JDialog {
     private final Transaksi transaksi;
@@ -31,21 +34,32 @@ public class ReturDialog extends JDialog {
         this.daftarRetur = daftarRetur;
         this.diajukan = false;
 
-        setSize(820, 520);
+        setSize(900, 560);
         setLocationRelativeTo(parent);
-        setLayout(new BorderLayout(10, 10));
+        setLayout(new BorderLayout(0, 10));
+        getContentPane().setBackground(Tema.BG);
 
-        JPanel pnlAtas = new JPanel(new GridLayout(2, 1));
-        pnlAtas.setBorder(BorderFactory.createEmptyBorder(12, 14, 0, 14));
-        pnlAtas.add(new JLabel("Transaksi: " + transaksi.getIdTransaksi()
-            + " | Kasir: " + transaksi.getNamaKasir()));
-        JLabel lblInfo = new JLabel("Isi jumlah retur (0 jika tidak diretur) dan kondisi barang. "
-            + "Retur maksimal 2 hari setelah pembelian.");
-        lblInfo.setForeground(new Color(120, 130, 140));
-        pnlAtas.add(lblInfo);
-        add(pnlAtas, BorderLayout.NORTH);
+        JPanel atas = Tema.transparan();
+        atas.setLayout(new BoxLayout(atas, BoxLayout.Y_AXIS));
+        atas.setBorder(new javax.swing.border.EmptyBorder(18, 20, 4, 20));
 
-        String[] kolom = {"Kode", "Nama Barang", "Dibeli", "Sisa", "Jumlah Retur",
+        JLabel judul = Tema.judul("Ajukan Retur Barang", 19f);
+        JLabel info = Tema.lembut("Transaksi: " + transaksi.getIdTransaksi()
+            + "  •  Kasir: " + transaksi.getNamaKasir(), 11f);
+        long umur = ChronoUnit.DAYS.between(
+            transaksi.getWaktuTransaksi().toLocalDate(), LocalDate.now());
+        JLabel batas = Tema.lembut("Umur transaksi: " + umur + " hari. "
+            + "Retur hanya dapat diajukan maksimal " + ReturService.BATAS_HARI
+            + " hari setelah pembelian.", 10.5f);
+        batas.setForeground(Tema.KUNING.darker());
+        atas.add(judul);
+        atas.add(Box.createVerticalStrut(4));
+        atas.add(info);
+        atas.add(Box.createVerticalStrut(4));
+        atas.add(batas);
+        add(atas, BorderLayout.NORTH);
+
+        String[] kolom = {"Barcode", "Nama Barang", "Dibeli", "Sisa", "Jumlah Retur",
             "Kondisi", "Harga Satuan", "Subtotal"};
         model = new DefaultTableModel(kolom, 0) {
             @Override public boolean isCellEditable(int r, int c) {
@@ -94,40 +108,49 @@ public class ReturDialog extends JDialog {
         }
 
         JTable tabel = new JTable(model);
-        tabel.setRowHeight(24);
+        Tema.gayaTabel(tabel);
         tabel.getColumnModel().getColumn(1).setPreferredWidth(180);
         tabel.getColumnModel().getColumn(5).setCellEditor(
             new DefaultCellEditor(new JComboBox<>(DetailRetur.Kondisi.values())));
-        add(new JScrollPane(tabel), BorderLayout.CENTER);
 
-        JPanel pnlBawah = new JPanel(new BorderLayout(10, 10));
-        pnlBawah.setBorder(BorderFactory.createEmptyBorder(0, 14, 12, 14));
+        Tema.PanelKartu kartuTabel = Tema.kartu(new BorderLayout());
+        kartuTabel.setBorder(new javax.swing.border.EmptyBorder(4, 20, 4, 20));
+        kartuTabel.add(Tema.gulir(tabel), BorderLayout.CENTER);
+        add(kartuTabel, BorderLayout.CENTER);
 
-        JPanel pnlInfo = new JPanel(new GridLayout(2, 2, 8, 8));
-        pnlInfo.add(new JLabel("Total Kembali:"));
+        Tema.PanelKartu bawah = Tema.kartu(new BorderLayout(0, 10));
+        bawah.setBorder(new javax.swing.border.EmptyBorder(12, 18, 12, 18));
+
+        JPanel ringkasan = Tema.transparan(new GridLayout(1, 4, 10, 0));
+        ringkasan.add(Tema.lembut("Total Kembali", 10.5f));
         lblTotal = new JLabel("Rp 0");
-        pnlInfo.add(lblTotal);
-        pnlInfo.add(new JLabel("Kerugian Barang Rusak:"));
+        lblTotal.setFont(Tema.font(Font.BOLD, 15f));
+        lblTotal.setForeground(Tema.NAVY);
+        ringkasan.add(lblTotal);
+        ringkasan.add(Tema.lembut("Kerugian Barang Rusak", 10.5f));
         lblKerugian = new JLabel("Rp 0");
-        pnlInfo.add(lblKerugian);
-        pnlBawah.add(pnlInfo, BorderLayout.NORTH);
+        lblKerugian.setFont(Tema.font(Font.BOLD, 15f));
+        lblKerugian.setForeground(Tema.MERAH);
+        ringkasan.add(lblKerugian);
+        bawah.add(ringkasan, BorderLayout.NORTH);
 
-        JPanel pnlAlasan = new JPanel(new BorderLayout(6, 0));
-        pnlAlasan.add(new JLabel("Alasan Retur:"), BorderLayout.WEST);
+        JPanel alasan = Tema.transparan(new BorderLayout(8, 0));
+        alasan.add(Tema.lembut("Alasan Retur", 10.5f), BorderLayout.WEST);
         txtAlasan = new JTextField();
-        pnlAlasan.add(txtAlasan, BorderLayout.CENTER);
-        pnlBawah.add(pnlAlasan, BorderLayout.CENTER);
+        Tema.gayaField(txtAlasan);
+        alasan.add(txtAlasan, BorderLayout.CENTER);
+        bawah.add(alasan, BorderLayout.CENTER);
 
-        JPanel pnlTombol = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        JButton btnBatal = new JButton("Batal");
+        JPanel tombol = Tema.transparan(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JButton btnBatal = Tema.tombolGaris("Batal");
         btnBatal.addActionListener(e -> dispose());
-        JButton btnAjukan = new JButton("Ajukan Retur");
+        JButton btnAjukan = Tema.tombolUtama("Ajukan Retur");
         btnAjukan.addActionListener(e -> ajukan());
-        pnlTombol.add(btnBatal);
-        pnlTombol.add(btnAjukan);
-        pnlBawah.add(pnlTombol, BorderLayout.SOUTH);
+        tombol.add(btnBatal);
+        tombol.add(btnAjukan);
+        bawah.add(tombol, BorderLayout.SOUTH);
 
-        add(pnlBawah, BorderLayout.SOUTH);
+        add(bawah, BorderLayout.SOUTH);
         perbaruiTotal();
     }
 
@@ -138,11 +161,11 @@ public class ReturDialog extends JDialog {
             int qty = (Integer) model.getValueAt(i, 4);
             double subtotal = (Double) model.getValueAt(i, 7);
             total += subtotal;
-            if (model.getValueAt(i, 5) == DetailRetur.Kondisi.RUSAK) {
+            if (model.getValueAt(i, 5) == DetailRetur.Kondisi.RUSAK && qty > 0) {
                 String kode = (String) model.getValueAt(i, 0);
                 for (DetailTransaksi d : transaksi.getDaftarDetail()) {
                     if (d.getBarang().getKodeBarang().equals(kode)) {
-                        kerugian += d.getBarang().getHargaBeli() * qty;
+                        kerugian += d.getHargaBeli() * qty;
                         break;
                     }
                 }
@@ -174,7 +197,9 @@ public class ReturDialog extends JDialog {
         List<DetailRetur> hasil = new ArrayList<>();
         for (int i = 0; i < model.getRowCount(); i++) {
             int qty = (Integer) model.getValueAt(i, 4);
-            if (qty <= 0) continue;
+            if (qty <= 0) {
+                continue;
+            }
             String kode = (String) model.getValueAt(i, 0);
             for (DetailTransaksi d : transaksi.getDaftarDetail()) {
                 if (d.getBarang().getKodeBarang().equals(kode)) {

@@ -9,16 +9,23 @@ import java.util.Locale;
 
 /**
  * Login berbasis tabel {@code pengguna} di MySQL.
- * Akun demo bawaan mencakup ketiga aktor: kasir, admin gudang, dan pemilik.
+ * Akun demo bawaan mencakup keempat aktor: kasir, admin gudang, pemilik, dan pemasok.
  * Kata sandi disimpan sebagai hash SHA-256, bukan teks biasa.
  */
 public final class AuthService {
     private static final String[][] AKUN_BAWAAN = {
-        // username, nama, kata sandi, peran
-        {"rina",    "Rina",          "123456",       "KASIR"},
-        {"budi",    "Budi",          "123456",       "KASIR"},
-        {"admin",   "Admin Gudang",  "admin123",     "ADMIN_GUDANG"},
-        {"pemilik", "Pemilik Toko",  "pemilik123",   "PEMILIK"},
+        // username, nama, kata sandi, peran, id pemasok (sesuai aktor pada lembar UAT)
+        {"kasir1",   "Kasir 1",              "kasir123",   "KASIR",        null},
+        {"gudang1",  "Admin Gudang",         "gudang123",  "ADMIN_GUDANG", null},
+        {"owner",    "Pemilik Toko",         "owner123",   "PEMILIK",      null},
+        {"pemasok1", "CV Sumber Rezeki",     "pemasok123", "PEMASOK",      "PMK-001"},
+        {"pemasok2", "PT Duta Sembako",      "pemasok123", "PEMASOK",      "PMK-002"},
+        // Akun lama tetap disediakan agar database yang sudah dipakai tidak
+        // kehilangan akses ketika aplikasi diperbarui.
+        {"rina",     "Rina",                 "123456",     "KASIR",        null},
+        {"budi",     "Budi",                 "123456",     "KASIR",        null},
+        {"admin",    "Admin Gudang",         "admin123",   "ADMIN_GUDANG", null},
+        {"pemilik",  "Pemilik Toko",         "pemilik123", "PEMILIK",      null},
     };
 
     private AuthService() {
@@ -33,7 +40,7 @@ public final class AuthService {
             String username = akun[0];
             if (!DatabaseLokal.adaPengguna(username)) {
                 DatabaseLokal.tambahPengguna(new Pengguna(
-                    username, akun[1], hash(akun[2]), Peran.dari(akun[3]), true));
+                    username, akun[1], hash(akun[2]), Peran.dari(akun[3]), true, akun[4]));
             }
         }
     }
