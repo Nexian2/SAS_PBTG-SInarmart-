@@ -61,15 +61,9 @@ SAS_PBTG_SinarMart/
 │       ├── IndikatorKoneksiBar.java
 │       ├── BukaShiftDialog.java
 │       ├── TutupShiftDialog.java
+│       ├── PemasokPanel.java
+│       ├── Tema.java
 │       └── StrukDialog.java
-├── test/com/sinarmart/pos/test/
-│   ├── TestRunner.java
-│   ├── BarangTest.java
-│   ├── DiskonTest.java
-│   ├── TransaksiTest.java
-│   ├── PembayaranTest.java
-│   ├── ShiftTest.java
-│   └── SinkronisasiIdempotentTest.java
 ├── lib/
 │   └── mysql-connector-j-26.7.0.jar
 ├── data/
@@ -113,7 +107,7 @@ mysql -u root -e "USE sinarmart; SELECT id_retur, id_transaksi, status, total_ke
 Dari folder root proyek, jalankan:
 ```bash
 mkdir -p bin
-javac --release 21 -cp lib/mysql-connector-j-26.7.0.jar -d bin $(find src test -name "*.java")
+javac --release 21 -encoding UTF-8 -cp lib/mysql-connector-j-26.7.0.jar -d bin $(find src -name "*.java")
 ```
 
 ### 2. Jalankan Aplikasi
@@ -127,6 +121,14 @@ java -cp bin:lib/mysql-connector-j-26.7.0.jar com.sinarmart.pos.Main
 Saat aplikasi dijalankan, muncul dialog **Login Pengguna**. Akun tersimpan di
 tabel `pengguna` pada database MySQL, bukan di kode program. Akun bawaan:
 
+| Username | Password | Peran |
+|----------|----------|-------|
+| `kasir1` | `kasir123` | Kasir |
+| `gudang1` | `gudang123` | Admin Gudang |
+| `owner` | `owner123` | Pemilik |
+| `pemasok1` | `pemasok123` | Pemasok (PMK-001 CV Sumber Rezeki) |
+| `pemasok2` | `pemasok123` | Pemasok (PMK-002 PT Duta Sembako) |
+
 Kata sandi disimpan sebagai hash **SHA-256**. Akun bawaan hanya dibuat jika
 username tersebut belum ada, sehingga perubahan password di database tidak
 tertimpa saat aplikasi dijalankan ulang.
@@ -138,6 +140,7 @@ Hak akses menu berdasarkan peran:
 | Kasir | Kasir Penjualan, Riwayat Transaksi, Retur Barang, Buka/Tutup Shift |
 | Admin Gudang | Kelola Barang (tambah barang, harga beli, stok), Pengadaan (pemasok, pesanan, penerimaan) |
 | Pemilik | Kasir Penjualan, Riwayat Transaksi, Retur Barang, Kelola Barang, Pengadaan, Laporan, Buka/Tutup Shift |
+| Pemasok | Pesanan Pemasok (hanya PO miliknya sendiri, status penerimaan, verifikasi kerusakan, serta status utang/lunas dan jatuh tempo) |
 
 Sesuai P1, admin gudang mengisi data barang dan **harga beli**; kolom **harga
 jual** dan **stok minimum** hanya dapat diubah oleh pemilik. Barang baru dari
@@ -166,6 +169,17 @@ tidak dapat diubah, sehingga shift selalu tercatat atas nama kasir yang benar.
 5. Stok bertambah sesuai jumlah diterima. Utang dapat ditandai lunas dengan
    tombol **Bayar Utang**; pesanan yang terlambat diberi tanda **(Terlambat)**.
 
+### Alur Pemasok
+
+1. Login sebagai **pemasok** (misalnya `pemasok1`/`pemasok123`).
+2. Tab **Pesanan Pemasok** hanya menampilkan PO yang ditujukan kepada pemasok
+   tersebut. Pemasok lain tidak dapat melihat data ini.
+3. Pilih PO lalu klik **Lihat Detail Pesanan** untuk melihat jumlah faktur,
+   barang diterima, barang rusak beserta status verifikasinya, metode
+   pembayaran, jatuh tempo, dan status lunas/utang.
+4. Menu kasir, master barang, pengadaan admin, dan laporan keuangan tidak
+   tersedia; percobaan membukanya menampilkan pesan **Akses Ditolak**.
+
 ### Alur Retur (P5)
 
 1. Login sebagai **kasir** (atau **pemilik**), buka tab **Retur Barang**.
@@ -178,14 +192,9 @@ tidak dapat diubah, sehingga shift selalu tercatat atas nama kasir yang benar.
 5. Setelah disetujui, barang kondisi baik menambah stok, sedangkan kerugian dan
    total uang kembali tampil pada daftar retur dan ringkasan **Laporan**.
 
-### 3. Jalankan Unit Test
-```bash
-java -cp bin:lib/mysql-connector-j-26.7.0.jar com.sinarmart.pos.test.TestRunner
-```
-
 ## Hasil Pengujian
 
-### Unit Test Otomatis (20 kasus, 20 lolos)
+### Unit Test Otomatis (20 kasus, 20 lolos, dijalankan saat pengembangan)
 
 | No | Kelas Test | Skenario | Hasil |
 |----|-----------|----------|-------|
